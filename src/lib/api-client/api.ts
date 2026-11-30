@@ -7,7 +7,7 @@ import {
   type ClientInternalForm, type ClientPortalForm, type RescueRequestForm, type PaymentStatus, type AgingBuckets,
   type EwalletCategory, type EwalletTxn, type TopupRequest, TOPUP_RULES, nextCollectionStage, MIN_BILLING_DAYS, preTerminationFee, renewalNoticeDates, hireDays, RESCUE_PROBLEM_TYPES, RESCUE_PROBLEM_OTHER, PLATE_RE, LICENCE_RE, type Ewa, type EwaDelivery,
   rescueUnitState, rescueWalletGate, lowBalanceWarning, weeklyCycle, SOA_SCOPE_NOTE, billableDaysOf, manilaDay as manilaDayOf, type GateResult, type BondBreakdown, type VendorInvoice,
-  CONTRACT_TERMS, HOLD_LIFT_BASES, TERMINATION_FEE_APPLIES, initialCostSummary, paymentMethodsFor, type Ewallet,
+  CONTRACT_TERMS, stripRuleCodes, stripRuleCodesDeep, HOLD_LIFT_BASES, TERMINATION_FEE_APPLIES, initialCostSummary, paymentMethodsFor, type Ewallet,
 } from '../shared';
 import {
   ApiError, audit, canActOn, db, decide, delay, inScope, me, nextNo, notify, onWorkflowDone, onWorkflowStep, persist, requirePerm, session, setSession,
@@ -98,6 +98,14 @@ function ewaDelivery(e: Ewa, c: Client, resend = false): EwaDelivery[] {
   db.users.filter((x) => x.realm === 'INTERNAL' && x.status === 'Active' && x.roles.includes('BRANCH_GENERALIST') && x.branchCode === e.branchCode).forEach((x) => add('Delbros', `${x.name} — Branch Generalist, ${e.branchCode}`, x.email));
   const ae = db.users.find((x) => x.userId === c.aeAssigned);
   if (ae) add('Delbros', `${ae.name} — Account Executive`, ae.email);
+  // Designer fix list P05 (GAT-002; Delbros process answer "System & Email Notification"): also the Deputy Yard Manager of the release yard,
+  // the Regional Manager and the BD & Sales Manager / Director.
+  const staffOf = (role: RoleCode) => db.users.filter((x) => x.realm === 'INTERNAL' && x.status === 'Active' && x.roles.includes(role));
+  staffOf('DYM').filter((x) => x.branchCode === e.branchCode).forEach((x) => add('Delbros', `${x.name} — Deputy Yard Manager, ${e.branchCode}`, x.email));
+  staffOf('REGIONAL_MANAGER').forEach((x) => add('Delbros', `${x.name} — Regional Manager`, x.email));
+  staffOf('SALES_DIRECTOR').forEach((x) => add('Delbros', `${x.name} — Sales Director`, x.email));
+  // Designer fix list P05 (recheck): the configured mailboxes on the active "EWA created" notification rule (N08) get the email too.
+  db.notificationRules.filter((r) => r.active && r.eventType === 'ewa.created').flatMap((r) => r.namedRecipients).forEach((m) => add('Delbros', 'Configured mailbox', m));
   return out;
 }
 
@@ -123,12 +131,27 @@ function rescueTimeline(r: RescueRequest) {
  */
 function rescueNotified(r: RescueRequest, c: Client): EwaDelivery[] {
   const at = nowIso(); const out: EwaDelivery[] = [];
-  const add = (audience: EwaDelivery['audience'], recipient: string, to: string | undefined, channel: EwaDelivery['channel'] = 'Email') => { if (to && !out.some((d) => d.to === to && d.channel === channel)) out.push({ at, channel, audience, recipient, to, status: 'Queued' }); };
+  // One send per address; an SMS is per person (one person with two roles gets one SMS).
+  const who = (s: string) => s.split(' — ')[0];
+  const add = (audience: EwaDelivery['audience'], recipient: string, to: string | undefined, channel: EwaDelivery['channel'] = 'Email') => {
+    if (to && !out.some((d) => d.channel === channel && (channel === 'SMS' ? who(d.recipient) === who(recipient) : d.to === to))) out.push({ at, channel, audience, recipient, to, status: 'Queued' });
+  };
   const internal = (role: string) => db.users.filter((x) => x.realm === 'INTERNAL' && x.status === 'Active' && x.roles.includes(role as RoleCode));
   for (const d of internal('RESCUE_COORDINATOR')) { add('Delbros', `${d.name} — dispatcher`, d.email); if (r.urgent) add('Delbros', `${d.name} — dispatcher`, d.mobile, 'SMS'); }
   for (const x of internal('CNC_OFFICER')) add('Delbros', `${x.name} — Credit & Collection (eligibility check)`, x.email);
   for (const x of internal('BRANCH_GENERALIST').filter((x) => x.branchCode === r.branchCode)) add('Delbros', `${x.name} — Branch Generalist, ${r.branchCode}`, x.email);
   const ae = db.users.find((x) => x.userId === c.aeAssigned); if (ae) add('Delbros', `${ae.name} — Account Executive`, ae.email);
+  // Designer fix list P08 (RES-005): also the Deputy Yard Manager of the branch and Accounting. An urgent request is also sent by SMS —
+  // repeated until a staff member acknowledges it — to Sales (AE), the Deputy Yard Manager, Branch Generalist, Operations Manager, C&C and Accounting.
+  const dym = internal('DYM').filter((x) => x.branchCode === r.branchCode);
+  const acctg = internal('ACCOUNTING');
+  for (const x of dym) add('Delbros', `${x.name} — Deputy Yard Manager, ${r.branchCode}`, x.email);
+  for (const x of acctg) add('Delbros', `${x.name} — Accounting`, x.email);
+  if (r.urgent) {
+    const sms = [...(ae ? [[ae, 'Account Executive'] as const] : []), ...dym.map((x) => [x, 'Deputy Yard Manager'] as const), ...internal('BRANCH_GENERALIST').filter((x) => x.branchCode === r.branchCode).map((x) => [x, 'Branch Generalist'] as const),
+      ...internal('OPS_MANAGER').map((x) => [x, 'Operations Manager'] as const), ...internal('CNC_OFFICER').map((x) => [x, 'Credit & Collection'] as const), ...acctg.map((x) => [x, 'Accounting'] as const)];
+    for (const [x, role] of sms) add('Delbros', `${x.name} — ${role} (urgent SMS)`, x.mobile, 'SMS');
+  }
   const by = session(); if (by?.realm === 'CLIENT_PORTAL') add('Client', `${by.name} (confirmation)`, by.email);
   return out;
 }
@@ -181,10 +204,19 @@ const assertGate = (clientCode: string, action: GateAction) => {
 };
 async function tx<T>(fn: () => T, ms?: number): Promise<T> {
   await delay(ms);
-  const out = fn();
+  let out: T;
+  try { out = fn(); } catch (e) { if (e instanceof ApiError && isPortalSession()) e.message = stripRuleCodes(e.message); throw e; }
   persist();
-  return structuredClone(out);
+  const copy = structuredClone(out);
+  // Designer fix list P03: a client never sees internal rule codes (memo reasons, notes, block reasons …); staff output is unchanged.
+  return isPortalSession() ? stripRuleCodesDeep(copy) : copy;
 }
+const isPortalSession = () => { const r = session()?.realm; return r === 'CLIENT_PORTAL' || r === 'VENDOR_PORTAL'; };
+// Delbros client decisions (26-Nov-2026) Q01 / C01 / C02: the cash bond is consumable — the client uses it up through services and it is
+// never paid back — and the client sees no refund wording. A bond paid back before that rule shows to the client as "Closed" with its date
+// and amount, so the bond ledger still balances; staff records keep the refund.
+const clientBondKind = (k: string) => (k === 'Refunded' ? 'Closed' : k);
+const clientBondOutcome = (o?: CashBond['outcome']) => o && { ...o, kind: clientBondKind(o.kind), note: o.kind === 'Refunded' ? 'Closed when the contract ended.' : o.note };
 
 // ── Derived finance helpers ────────────────────────────────────────────────
 export function paymentStatus(i: Invoice): PaymentStatus {
@@ -224,7 +256,8 @@ function bondNotice(b: { clientCode: string }, _id: string, stage: string, body:
   // about the bond movement itself (the refund paid), which stays in its ledger.
   if (stage !== 'Refund paid') return;
   const users = db.users.filter((x) => x.realm === 'CLIENT_PORTAL' && x.clientCode === b.clientCode && x.status === 'Active').map((x) => x.userId);
-  if (users.length) notify('cashbond.refund.portal', 'Cash bond refunded', body, { extraUsers: users, link: '/client/ewallet' });
+  // Delbros client decisions Q01 / C02 (26-Nov-2026): the client sees no refund wording — the bond is "closed".
+  if (users.length) notify('cashbond.refund.portal', 'Cash bond closed', body, { extraUsers: users, link: '/client/ewallet' });
 }
 onWorkflowStep('CASH_BOND_WITHDRAWAL', (wf, step) => {
   const b = db.cashBonds.find((x) => x.withdrawals.some((w) => w.workflowId === wf.id)); const w = b?.withdrawals.find((x) => x.workflowId === wf.id);
@@ -306,7 +339,8 @@ function ewalletPost(clientCode: string, type: 'Replenishment' | 'Deduction' | '
  */
 const LOW_BALANCE_ROLES: string[] = ['SALES_DIRECTOR', 'CNC_OFFICER', 'CNC_MANAGER', 'ACCOUNTING', 'FINANCE_MANAGER'];
 export function lowBalanceReminder(w: Ewallet, before: number) {
-  const trigger = round2(Number(S()['ewl.low_balance_notify_below'] ?? 10000));
+  // Designer fix list P16: the client's own minimum (per contract type — LTL / Spot ₱10,000, QLP ₱5,000, Q03 to confirm); the setting is the fallback.
+  const trigger = round2(w.minimumBalance > 0 ? w.minimumBalance : Number(S()['ewl.low_balance_notify_below'] ?? 10000));
   if (!(w.balance < trigger && before >= trigger)) return undefined;
   const c = clientOf(w.clientCode);
   const to = [...new Set([...db.users.filter((x) => x.realm === 'CLIENT_PORTAL' && x.clientCode === w.clientCode && x.status === 'Active').map((x) => x.email), ...(c?.ebillingEmail ? [c.ebillingEmail] : [])])];
@@ -1462,7 +1496,7 @@ export const api = {
         if (w.amount > p.refundable) throw new ApiError('REFUND_RECHECK_FAILED', `Re-check before refund: only ${formatPhpPlain(p.refundable)} is refundable now (the client owes ${formatPhpPlain(p.deductions)}). Reject the request or approve a lower amount.`, 409);
         w.refund = { ...r, by: u.userId }; w.status = 'Refunded';
         b.status = bondBalance(b) <= 0 ? 'Refunded' : 'Held';
-        bondNotice(b, w.id, 'Refund paid', `${formatPhpPlain(w.amount)} by ${r.method} on ${r.date} (ref ${r.reference}).`);
+        bondNotice(b, w.id, 'Refund paid', `${formatPhpPlain(w.amount)} — bond closed on ${r.date} (ref ${r.reference}).`);
         audit('cashbond.refunded', 'cashbond', b.id, { withdrawal: w.id, ...w.refund, recheck: w.recheck }); return b;
       });
     },
@@ -2178,7 +2212,12 @@ export const api = {
           const out = db.gatePasses.filter((g) => g.chassisNo === r.chassisNo && g.direction === 'OUT' && g.clientCode === r.clientCode && g.actualEventAt <= r.requestedAt).sort((a, b) => b.actualEventAt.localeCompare(a.actualEventAt))[0];
           const back = out?.pairedGatePassNo ? db.gatePasses.find((g) => g.gatePassNo === out.pairedGatePassNo) : undefined;
           const hire = out ? { gatePassNo: out.gatePassNo, branchCode: out.branchCode, from: out.actualEventAt, to: back?.actualEventAt, returnGatePassNo: back?.gatePassNo, euNo: out.euNo } : undefined;
-          const row = { ...r, clientName: clientName(r.clientCode), isOpen: rescueIsOpen(r), timerStopped: !rescueIsOpen(r), hire, timeline: rescueTimeline(r),
+          // Designer fix list P08: the urgent SMS repeat log — every N minutes until a staff member acknowledges it.
+          const every = Number(S()['not.urgent_repeat_minutes'] ?? 15);
+          const smsUntil = r.urgentAckAt ?? (rescueIsOpen(r) ? nowIso() : endAt ?? r.requestedAt);
+          const smsRepeat = r.urgent ? { everyMinutes: every, repeats: Math.max(0, Math.floor((Date.parse(smsUntil) - Date.parse(r.requestedAt)) / (every * 60000))),
+            acknowledgedAt: r.urgentAckAt, acknowledgedBy: r.urgentAckBy ? db.users.find((x) => x.userId === r.urgentAckBy)?.name ?? r.urgentAckBy : undefined } : undefined;
+          const row = { ...r, smsRepeat, clientName: clientName(r.clientCode), isOpen: rescueIsOpen(r), timerStopped: !rescueIsOpen(r), hire, timeline: rescueTimeline(r),
             elapsedMin: !rescueIsOpen(r) && !endAt ? null : Math.max(0, Math.round(((endAt ? new Date(endAt) : new Date()).getTime() - new Date(r.requestedAt).getTime()) / 60000)), charge };
           if (u.realm !== 'CLIENT_PORTAL') return row;
           // Client Portal Document 1 §1.4 / §4: the client never sees the 10% service fee or the internal cost inputs (rate per km, tire /
@@ -3341,8 +3380,10 @@ export const api = {
             if (t.category === 'Adjustment') t.category = t.amount >= 0 ? 'Credit Memo' : 'Debit Memo';
             else if (t.category === 'Contract-termination lease') t.category = 'Debit Memo';
           }
-          const shown = bondLedger.filter((e) => e.entry !== 'Withdrawal requested');
-          bondLedger.splice(0, bondLedger.length, ...shown);
+          // Client decisions Q01 / C02: no refund wording — a past refund is the bond being closed.
+          const shown = bondLedger.filter((e) => e.entry !== 'Withdrawal requested')
+            .map((e) => (e.entry === 'Bond refunded' ? { ...e, entry: ('Bond closed' as string) as typeof e.entry, reason: 'Closed when the contract ended.', status: clientBondKind(e.status) } : { ...e, status: clientBondKind(e.status) }));
+          bondLedger.splice(0, bondLedger.length, ...(shown as typeof bondLedger));
         }
         const notifications = Object.values(db.notifications.filter((n) => n.link === `/ewallet/${code}` || (n.link === `/credit/status?client=${code}`)).reduce((acc, n) => { const k = `${n.at.slice(0, 16)}|${n.title}`; (acc[k] ??= { at: n.at, title: n.title, body: n.body, recipients: [] as string[] }).recipients.push(db.users.find((x) => x.userId === n.userId)?.name ?? n.userId); return acc; }, {} as Record<string, { at: string; title: string; body: string; recipients: string[] }>));
         return {
@@ -3887,6 +3928,10 @@ export const api = {
           openRescues: db.rescues.filter((r) => r.clientCode === code && rescueIsOpen(r)).sort(newest).map((r) => ({ rescueNo: r.rescueNo, chassisNo: r.chassisNo, status: r.status, requestedAt: r.requestedAt, urgent: r.urgent, eta: r.eta })),
           ewas: db.ewas.filter((e) => e.clientCode === code).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.euNo.localeCompare(a.euNo)).slice(0, 6), contracts,
           activeContracts: { count: active.length, nearestExpiry: active.map((x) => x.expiryDate).filter(Boolean).sort()[0] as string | undefined },
+          // Designer fix list P01 (draft 3.4-02): open EWAs, and units on hire against the units the active contracts allow ("5 of 10").
+          openEwas: { count: db.ewas.filter((e) => e.clientCode === code && ['Active', 'Partially Used', 'Extension Pending'].includes(e.status)).length,
+            nearestExpiry: db.ewas.filter((e) => e.clientCode === code && ['Active', 'Partially Used'].includes(e.status)).map((e) => e.validUntil).sort()[0] },
+          contractUnits: active.reduce((a, k) => a + (k.unitQty ?? 0), 0),
           accountExecutive: ae ? { name: ae.name, email: ae.email, mobile: ae.mobile } : null,
           // Portal sign-in review (BR-01): who to call about a hold, shown with the restriction message.
           creditContact: creditContact(),
@@ -3905,9 +3950,11 @@ export const api = {
       const u = me(); if (u.realm !== 'CLIENT_PORTAL') throw new ApiError('FORBIDDEN', 'Client access only.', 403);
       return tx(() => db.cashBonds.filter((b) => b.clientCode === u.clientCode).map((b) => {
         const ct = b.contractNo ? db.contracts.find((x) => x.contractNo === b.contractNo) : undefined;
-        return { id: b.id, contractNo: b.contractNo, amount: b.amount, dateReceived: b.dateReceived, receiptRef: b.receiptRef, paymentMethod: b.paymentMethod, status: b.status === 'Withdrawal Pending' ? 'Held' as const : b.status,
-          outcome: b.outcome ? { kind: b.outcome.kind, at: b.outcome.at, amount: b.outcome.amount, reference: b.outcome.reference, toContractNo: b.outcome.toContractNo } : undefined,
-          refund: b.withdrawals.find((w) => w.status === 'Refunded')?.refund ? { date: b.withdrawals.find((w) => w.status === 'Refunded')!.refund!.date, reference: b.withdrawals.find((w) => w.status === 'Refunded')!.refund!.reference, amount: b.withdrawals.find((w) => w.status === 'Refunded')!.amount } : undefined,
+        // Client decisions Q01 / C01 / C02: no refund line or "Refunded" status for the client — a bond paid back before the consumable rule is "Closed".
+        const paidBack = b.withdrawals.find((w) => w.status === 'Refunded');
+        return { id: b.id, contractNo: b.contractNo, amount: b.amount, dateReceived: b.dateReceived, receiptRef: b.receiptRef, paymentMethod: b.paymentMethod, status: b.status === 'Withdrawal Pending' ? 'Held' as const : clientBondKind(b.status),
+          outcome: b.outcome ? { kind: clientBondKind(b.outcome.kind), at: b.outcome.at, amount: b.outcome.amount, reference: b.outcome.reference, toContractNo: b.outcome.toContractNo }
+            : paidBack?.refund ? { kind: 'Closed', at: new Date(paidBack.refund.date).toISOString(), amount: paidBack.amount ?? paidBack.refundable, reference: paidBack.refund.reference, toContractNo: undefined } : undefined,
           contract: ct ? { contractNo: ct.contractNo, contractType: ct.contractType, status: ct.status, expiryDate: ct.expiryDate, cashDeposit: ct.cashDeposit } : undefined };
       }));
     },
@@ -4068,7 +4115,7 @@ export const api = {
             // Document 1 §3.1 (BR-15): the pre-termination fee follows the signed contract only — the proposed formula and its example are not shown.
             lockInEnd: pt.lockInEnd, preTermination: { inLockIn: pt.inLockIn, lockInEnd: pt.lockInEnd, remainingDays: pt.remainingDays },
             terms: { ...terms, paymentMethods: paymentMethodsFor(k.contractType, k.paymentMethod), dishonoredCheck: terms.dishonoredCheck ?? k.penalties.dishonoredCheck },
-            initialCosts: initialCostSummary(k.contractType),
+            initialCosts: initialCostSummary(k.contractType, k.rates),
             minBillingDays: k.minBillingDays ?? MIN_BILLING_DAYS[k.contractType],
             renewalNotices: k.expiryDate && k.status === 'Active' ? renewalNoticeDates(k.expiryDate).map((n) => ({ ...n, sent: n.date <= today })) : [],
             entitlement: k.rates.map((r) => {
@@ -4082,8 +4129,8 @@ export const api = {
             requests: (db.contractRequests ?? []).filter((r) => r.contractNo === k.contractNo).map((r) => ({ ...r, decidedByName: db.users.find((x) => x.userId === r.decidedBy)?.name ?? r.decidedBy })),
             bondHeld: db.cashBonds.filter((b) => b.contractNo === k.contractNo && (b.status === 'Held' || b.status === 'Withdrawal Pending')).reduce((a, b) => a + b.amount, 0),
             // Timeline 2 review: every bond on this contract with what happened to it (refunded, transferred, applied, forfeited) — the "—" on ended contracts explained.
-            bonds: db.cashBonds.filter((b) => b.contractNo === k.contractNo).map((b) => ({ id: b.id, amount: b.amount, dateReceived: b.dateReceived, receiptRef: b.receiptRef, status: b.status, outcome: b.outcome,
-              refund: b.withdrawals.find((w) => w.status === 'Refunded')?.refund })),
+            // Client decisions Q01 / C02: the client sees no refund wording — a bond paid back before the consumable rule shows as "Closed".
+            bonds: db.cashBonds.filter((b) => b.contractNo === k.contractNo).map((b) => ({ id: b.id, amount: b.amount, dateReceived: b.dateReceived, receiptRef: b.receiptRef, status: clientBondKind(b.status), outcome: clientBondOutcome(b.outcome) })),
             signatory: ((p) => (p ? { name: `${p.firstName} ${p.lastName}`, email: p.email, phone: p.phone } : undefined))(c.contacts.find((x) => x.id === k.signatoryId) ?? c.contacts.find((x) => x.isSignatory)),
             regionName: k.region,
             ewalletMinimum: terms.ewallet,

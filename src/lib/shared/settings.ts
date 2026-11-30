@@ -88,7 +88,7 @@ export const DEFAULT_SETTINGS: SettingDef[] = [
   { key: 'auth.password_min_length', label: 'Password minimum length', group: 'Security', type: 'number', value: 10, rule: 'SCR-02' },
   // Portal sign-in review (2026-11-11): session timeout, second factor, reset link and support contacts — proposed defaults, confirm with Delbros.
   { key: 'auth.portal_session_timeout_minutes', label: 'Portal session timeout after inactivity (minutes)', group: 'Security', type: 'number', value: 15, rule: 'SCR-01 (Q-SEC-02)', pending: true },
-  { key: 'auth.portal_second_factor', label: 'Portal second factor at sign-in', group: 'Security', type: 'text', value: 'email_otp', rule: 'SCR-01 (Q-SEC-03)', pending: true },
+  { key: 'auth.portal_second_factor', label: 'Portal second factor at sign-in', group: 'Security', type: 'text', value: 'email_otp', rule: 'SCR-01 (Q-SEC-03; Delbros decision Q10 / C12, 26-Nov-2026: agreed)', pending: false },
   { key: 'auth.reset_link_minutes', label: 'Password reset link validity (minutes)', group: 'Security', type: 'number', value: 30, rule: 'US-ADM-004 (Q-SEC-01)', pending: true },
   { key: 'portal.client_support_phone', label: 'Portal — client support phone (sign-in page)', group: 'Portal', type: 'text', value: '+63 2 8000 1000', rule: 'Portal sign-in (Q-PTL-01)', pending: true },
   { key: 'portal.client_support_email', label: 'Portal — client support email (sign-in page)', group: 'Portal', type: 'text', value: 'clientcare@demo.delbros.local', rule: 'Portal sign-in (Q-PTL-01)', pending: true },
@@ -96,8 +96,8 @@ export const DEFAULT_SETTINGS: SettingDef[] = [
   { key: 'portal.vendor_support_email', label: 'Portal — Procurement contact email (vendor sign-in)', group: 'Portal', type: 'text', value: 'procurement@demo.delbros.local', rule: 'Portal sign-in (Q-PTL-01)', pending: true },
   { key: 'portal.dpo_email', label: 'Data Protection Officer email (privacy notice)', group: 'Portal', type: 'text', value: 'dpo@demo.delbros.local', rule: 'RA 10173 (Q-PTL-02)', pending: true },
   // Timeline 2 review (2026-11-12): proposed defaults — each one is a decision for Delbros, switchable without a release.
-  { key: 'portal.registration_extras', label: 'Portal access request — extra fields required at request stage', group: 'Portal', type: 'text', value: 'tin,documents,consent', rule: 'DBL-CLT-019 (Q-PTL-03)', pending: true },
-  { key: 'portal.registration_mode', label: 'Client portal registration — who starts it', group: 'Portal', type: 'text', value: 'open', rule: 'Client Portal Document 3 point 6', pending: true },
+  { key: 'portal.registration_extras', label: 'Portal access request — extra fields required at request stage', group: 'Portal', type: 'text', value: 'tin,documents,consent', rule: 'DBL-CLT-019 (Q-PTL-03; Delbros decision Q09 / X01, 26-Nov-2026: agreed)', pending: false },
+  { key: 'portal.registration_mode', label: 'Client portal registration — who starts it', group: 'Portal', type: 'text', value: 'open', rule: 'Client Portal Document 3 point 6; Delbros decision Q08 (26-Nov-2026): both can register', pending: false },
   { key: 'portal.access_link_days', label: 'AE one-click approval link validity (days)', group: 'Portal', type: 'number', value: 7, rule: 'DBL-CLT-019 (Q-PTL-04)', pending: true },
   // Timeline 3 review: the BRD acknowledgment basis is the provisional rule for NEW invoices; invoices already issued keep their recorded due date (Legacy).
   { key: 'fin.credit_term_basis', label: 'Credit term (30 days) counted from — new invoices', group: 'Finance', type: 'text', value: 'acknowledgment', rule: 'DBL-CNC-005 (Q-CNC-03)', pending: true },

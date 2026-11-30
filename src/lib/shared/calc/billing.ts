@@ -163,4 +163,4 @@ export function overlapDays(outDay: string, inDay: string | undefined, periodSta
  * Timeline 3 review (provisional — Finance to confirm): what the Statement of Account covers. The same text goes on the page, the printout,
  * the CSV and the emailed statement, so every copy has the same scope and nothing is counted twice.
  */
-export const SOA_SCOPE_NOTE = 'This statement covers invoices, receipts and the credit / debit memos applied to invoices — they make up the running balance. E-wallet deductions stay in the e-wallet ledger, and debit memos posted but not yet settled are listed separately below; neither is added to this balance. Provisional scope — Finance to confirm.';
+export const SOA_SCOPE_NOTE = 'This statement covers invoices, receipts and the credit / debit memos applied to invoices — they make up the running balance. E-wallet deductions stay in the e-wallet ledger, and debit memos posted but not yet settled are listed separately below; neither is added to this balance.';

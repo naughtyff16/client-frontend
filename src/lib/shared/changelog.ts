@@ -14,6 +14,36 @@ export interface ChangeEntry {
 
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: '2026-11-27', kind: 'Feature', title: 'Client portal — Delbros answers to the Client Decisions (26-Nov-2026)',
+    why: 'Delbros answered part of "Client Portal: Decisions and Confirmations" (Q01–Q17, C01–C13, X01–X08, U01–U11). The points that could be built from the answers are built; unanswered points are left as they are.',
+    changes: [
+      'Cash bond (Q01, C01, C02): consumable and never paid back — the client sees no refund wording. "not refundable" removed from the dashboard, E-wallet & bond page and contract; a bond paid back before the rule shows as "Closed" (ledger "Bond closed", bond card, contract), and the client notice reads "Cash bond closed". Staff records keep the refund.',
+      'E-wallet (Q05, C05): it pays rescue, repair and debit memos only, so it is no longer listed as a payment method for LTL and QLP lease invoices.',
+      'Payment term (Q07): the 30 days start when the client receives the Statement of Account — the invoice list, detail, print, Invoices page and contract say "SOA received".',
+      'Initial costs: Spot Lease shows the 10-day advance payment per unit released, by equipment type (Q13); LTL states the QLP upgrade difference — an additional ₱10,000 cash bond and ₱5,000 e-wallet (Q03).',
+      'Settings decided: registration by the client or the AE (Q08), TIN / documents / consent (Q09), e-mail sign-in with a 6-digit code (Q10). Mock DB version 28.',
+      'Not built (not answered): Q04 fees, Q06 pre-termination, Q11 numbers, Q14 recipients, Q16 hosting, AR number series (Q02), Spot Lease amounts and minimum balance (Q03), bank account (Q12). Q03 "cash bond cannot settle any charges" conflicts with C02 — asked back.',
+    ],
+    result: 'New decisions.test.ts (185 passing). Report: doc/Delbros_Client_Portal_Designer_Fix_List/Designer_Fix_List_Results.xlsx (sheet "Client answers").',
+  },
+  {
+    date: '2026-11-26', kind: 'Fix', title: 'Client portal — Designer Fix List (P01–P22)',
+    why: 'Ja Assure checked every client portal screen against the BRD/FRS, Draft 0.1 and the client feedback and listed 22 points. Points that do not wait for a Delbros decision (Client Decisions Q01–Q17) are fixed; the rest are recorded in doc/Delbros_Client_Portal_Designer_Fix_List.',
+    changes: [
+      'Dashboard: Open EWAs tile; Units on hire shows "5 of 10" against the active contracts; the on-hire section is labelled "Unit".',
+      'No internal rule codes (BR-…, DBL-…, Q-…) or "proposed / provisional" labels reach the client — stripped from every portal response and error message; staff records unchanged.',
+      'EWA list: released chassis with their OR/CR link; created and valid-until share one column; status text no longer cut. EWA detail: empty truck OR/CR no. shows "—"; the EWA email also goes to the Deputy Yard Manager, Regional Manager and Sales Director (GAT-002).',
+      'Rescue: Deputy Yard Manager and Accounting are notified; an urgent request is also sent by SMS to the RES-005 group (AE, DYM, Branch Generalist, Operations Manager, C&C, Accounting), and the detail shows the SMS repeat log. The list fits without sideways scrolling.',
+      'Invoices: "Received on" date in the list, detail and print; the "issued before the acknowledgment rule; kept as is" note is replaced; the SOA note no longer says "Provisional scope — Finance to confirm".',
+      'E-wallet: an approved correction shows as a Credit Memo ("Correction of EWT-10" / "Corrected by EWT-11"); the status box and low-balance notice use the client’s own minimum.',
+      'Contracts: Signed / Notarized dates come from the uploaded copies; ended contracts show their bond "as signed"; the branch text no longer promises a table for a contract without activity.',
+      'Seed data: calendar days are Manila days (fixes RF-2026-0041 showing 13-Apr vs 14-Apr depending on the time the demo loaded); the payment reminder states the balance still due (₱25,025.00), the e-wallet notice is dated on its movement, and top-up and extension notices were added.',
+      'Mock DB version 26: saved demo data reloads once. New fixlist.test.ts (176 passing).',
+      'Recheck of the six priority points (P01, P03, P05, P11, P14, P22): the email log on the seeded EWA EU-000781 (the one reviewed) now lists the Deputy Yard Manager, Regional Manager, Sales Director and the configured mailbox, and new EWAs also email the mailboxes set on the "EWA created" notification rule; every e-wallet entry shows its own number (EWT-10, EWT-11), so "Correction of EWT-10" / "Corrected by EWT-11" point at visible rows; RF-2026-0041 checked on the same day in the ledger, cash bond tab and contract at four load times. Mock DB version 27.',
+    ],
+    result: 'Report: doc/Delbros_Client_Portal_Designer_Fix_List/Designer_Fix_List_Results.xlsx (sheet "Priority 6 recheck").',
+  },
+  {
     date: '2026-11-25', kind: 'Fix', title: 'Client portal — checklist recheck against the BRD and Delbros source data (Documents 1–3)',
     why: 'The pending checklist points were rechecked against the BRD (V1.1), the Delbros process flows, the Operational Gap Analysis answers and the Delbros spreadsheets (billing template, VAT filing, master data, client profiling tracker). Where these give the missing detail, the point is completed.',
     changes: [

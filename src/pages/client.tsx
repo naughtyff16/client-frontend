@@ -169,7 +169,7 @@ function EwaPrint({
               ["Driver", e.driverName],
               ["Driver license no.", e.driverLicenseNo],
               ["Truck plate no.", e.truckPlateNo],
-              ["Truck OR/CR no.", e.truckOrcr ?? "Verified at Gate Out"],
+              ["Truck OR/CR no.", e.truckOrcr || "—"],
               ["Truck OR / CR copies", e.truckOrFile || e.truckCrFile ? [e.truckOrFile, e.truckCrFile].filter(Boolean).join(" · ") : "Not uploaded (EWA created before the upload was required)"],
               ["Created", formatDateTime(e.createdAt)],
               ...(e.expectedPickupAt ? [["Expected pickup", formatDateTime(e.expectedPickupAt)]] : []),
@@ -476,46 +476,47 @@ export function ClientEwaPage() {
                         : ""}
                     </span>
                   )}
+                  {/* Designer fix list P04 (client 1.7): the chassis assigned at the gate, each with its OR/CR copies. */}
+                  {e.units.flatMap((u) => u.usedChassis).map((ch) => (
+                    <button
+                      key={ch}
+                      type="button"
+                      className="mr-2 inline-block whitespace-nowrap text-sm font-medium text-brand-600 hover:underline"
+                      title={`View the OR / CR of chassis ${ch}`}
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        setDocsOf(ch);
+                      }}
+                    >
+                      <span className="font-mono">{ch}</span> · OR/CR
+                    </button>
+                  ))}
                 </span>
               );
             },
           },
           {
-            accessorKey: "createdAt",
-            header: `Created (${TZ})`,
-            cell: (c) => (
-              <span className="block leading-tight">
-                {formatDateTime(c.getValue<string>())}
-                <span className="block text-sm text-muted">
-                  {c.row.original.createdByName}
-                </span>
-              </span>
-            ),
-          },
-          {
+            // Designer fix list P04: created and valid-until share one column so every column fits without sideways scrolling.
             accessorKey: "validUntil",
-            header: `Valid until (${TZ})`,
+            header: `Created · valid until (${TZ})`,
             cell: (c) => (
-              <span
-                className={cn(
-                  "block leading-tight",
-                  soon(c.row.original) && "font-medium text-warning",
-                )}
-              >
-                {formatDateTime(c.getValue<string>())}
-                {c.row.original.extensionCount > 0 && (
-                  <span className="block text-sm font-normal text-muted">
-                    Extended ×{c.row.original.extensionCount}
-                  </span>
-                )}
+              <span className="block whitespace-nowrap leading-tight">
+                <span className="text-sm text-muted">{formatDateTime(c.row.original.createdAt)} · {c.row.original.createdByName}</span>
+                <span className={cn("block", soon(c.row.original) && "font-medium text-warning")}>
+                  until {formatDateTime(c.getValue<string>())}
+                  {c.row.original.extensionCount > 0 && (
+                    <span className="text-sm font-normal text-muted"> · extended ×{c.row.original.extensionCount}</span>
+                  )}
+                </span>
               </span>
             ),
           },
           {
             accessorKey: "status",
             header: "Status",
+            meta: { nowrap: true },
             cell: (c) => (
-              <span className="block leading-tight">
+              <span className="block min-w-max leading-tight">
                 {c.row.original.status === "Extension Pending" ? (
                   <Badge tone="warning" dot={false}>Extension requested</Badge>
                 ) : (
@@ -663,9 +664,9 @@ export function ClientEwaPage() {
                 ["Extensions granted", view.extensionCount],
                 [
                   "Truck OR/CR no.",
-                  view.truckOrcr ??
-                    view.gatePasses.find((g) => g.truckOrcr)?.truckOrcr ??
-                    "Verified at Gate Out",
+                  view.truckOrcr ||
+                    view.gatePasses.find((g) => g.truckOrcr)?.truckOrcr ||
+                    "—",
                 ],
                 [
                   "Truck OR / CR copies",
@@ -906,7 +907,7 @@ export function ClientEwaPage() {
                     .join(", "),
                 ],
                 ["Created", formatDateTime(created.createdAt)],
-                ["Truck OR/CR no.", created.truckOrcr ?? "Verified at Gate Out"],
+                ["Truck OR/CR no.", created.truckOrcr || "—"],
                 ["Truck OR / CR copies", [created.truckOrFile && `OR: ${created.truckOrFile}`, created.truckCrFile && `CR: ${created.truckCrFile}`].filter(Boolean).join(" · ") || "—"],
                 [
                   "Expected pickup",
@@ -1563,45 +1564,32 @@ export function ClientRescuePage() {
             ),
           },
           {
+            // Designer fix list P09: problem, load and photos share one column (and requested time sits under the status) so the list fits.
             accessorKey: "problemType",
-            header: "Problem",
+            header: "Problem · load · photos",
             meta: { nowrap: true },
-            cell: (c) =>
-              c.row.original.problemType ? (
-                <span className="block leading-tight">
-                  {c.row.original.problemType}
-                  {c.row.original.problemDetail && (
-                    <span className="block max-w-40 truncate text-sm text-muted">{c.row.original.problemDetail}</span>
-                  )}
+            cell: (c) => (
+              <span className="block leading-tight">
+                {c.row.original.problemType ?? (
+                  <span className="text-sm text-muted" title="Recorded before the problem type was required">Not recorded</span>
+                )}
+                {c.row.original.problemDetail && (
+                  <span className="block max-w-40 truncate text-sm text-muted">{c.row.original.problemDetail}</span>
+                )}
+                <span className="block text-sm text-muted">
+                  {c.row.original.loadStatus ?? "Load —"} · {c.row.original.photos?.length ? `${c.row.original.photos.length} photo${c.row.original.photos.length === 1 ? "" : "s"}` : "no photos"}
                 </span>
-              ) : (
-                <span className="text-sm text-muted" title="Recorded before the problem type was required">
-                  Not recorded
-                </span>
-              ),
-          },
-          {
-            accessorKey: "loadStatus",
-            header: "Load",
-            cell: (c) => c.getValue<string>() ?? "—",
-          },
-          {
-            id: "ph",
-            header: "Photos",
-            meta: { align: "right" },
-            cell: (c) => c.row.original.photos?.length || "—",
-          },
-          {
-            accessorKey: "requestedAt",
-            header: "Requested",
-            cell: (c) => formatDateTime(c.getValue<string>()),
+              </span>
+            ),
           },
           {
             accessorKey: "status",
-            header: "Status",
+            header: "Status · requested",
+            meta: { nowrap: true },
             cell: (c) => (
               <span className="block leading-tight">
                 <PortalStatus domain="rescue" value={c.getValue<string>()} />
+                <span className="mt-0.5 block text-sm text-muted">{formatDateTime(c.row.original.requestedAt)}</span>
                 {(c.row.original.status === "Dispatched" || c.row.original.status === "In Progress") && c.row.original.eta && (
                   <span className="mt-0.5 block text-sm text-muted">ETA {formatDateTime(c.row.original.eta)}</span>
                 )}
@@ -1811,6 +1799,15 @@ export function ClientRescuePage() {
             <div>
               <p className="mb-2 text-sm font-medium text-muted">Notified when the request was made</p>
               <NotifiedList list={view.notified} />
+              {/* Designer fix list P08: the urgent SMS repeats until a Delbros staff member acknowledges the request. */}
+              {view.smsRepeat && (
+                <p className="mt-2 rounded-xl bg-surface-alt px-4 py-3 text-sm text-ink-2">
+                  Urgent SMS repeated every {view.smsRepeat.everyMinutes} minutes until acknowledged ·{" "}
+                  {view.smsRepeat.acknowledgedAt
+                    ? `acknowledged by ${view.smsRepeat.acknowledgedBy ?? "Delbros"} on ${formatDateTime(view.smsRepeat.acknowledgedAt)} PHT after ${view.smsRepeat.repeats} repeat${view.smsRepeat.repeats === 1 ? "" : "s"}`
+                    : `${view.smsRepeat.repeats} repeat${view.smsRepeat.repeats === 1 ? "" : "s"} so far, not yet acknowledged`}
+                </p>
+              )}
             </div>
             {view.status === "Cancelled" && (
               <Banner tone="info" title="Cancelled">
@@ -2080,6 +2077,7 @@ function InvoicePrint({
           </p>
           <p className="font-mono font-semibold">{i.invoiceNo}</p>
           <p>Invoice date {formatDate(i.invoiceDate)}</p>
+          {i.acknowledgedAt && <p>SOA received on {formatDate(i.acknowledgedAt)}</p>}
           <p>
             Due {dueText(i)} · {i.creditTermDays} days
           </p>
@@ -2196,7 +2194,8 @@ export function ClientInvoicesPage() {
   const terms = invs.data?.find((i) => !cancelled(i))?.creditTermDays;
   // Timeline 2 review (DBL-CNC-005, Q-CNC-03): the 30-day term is stated from the rule set in System settings.
   // Client Portal Document 3 points 1–2: the term starts on the receipt / acknowledgment date entered by Delbros staff.
-  const termBasis = dash.data?.billing.creditTermBasis === "acknowledgment" ? "the date your billing was received, as recorded by Delbros" : "the invoice date";
+  // Delbros client decision Q07: the 30 days start when the client receives the Statement of Account (SOA).
+  const termBasis = dash.data?.billing.creditTermBasis === "acknowledgment" ? "the date you received the Statement of Account (SOA), as recorded by Delbros" : "the invoice date";
   const ack = soa.data?.acknowledgedAt;
   const downloadSoa = () => {
     if (!soa.data || !soaView) return;
@@ -2393,9 +2392,10 @@ export function ClientInvoicesPage() {
             header: "Due",
             cell: (c) => {
               const r = c.row.original;
+              // Designer fix list P10: once Delbros records the receipt date, it is shown under the due date.
               return !cancelled(r) && !r.dueDate && r.dueBasis === "Acknowledgment"
-                ? <span className="text-sm text-warning">Awaiting receipt date</span>
-                : cancelled(r) ? "—" : dueText(r);
+                ? <span className="text-sm text-warning">Awaiting SOA receipt date</span>
+                : cancelled(r) ? "—" : <span>{dueText(r)}{r.acknowledgedAt && <span className="block text-xs text-muted">SOA received {formatDate(r.acknowledgedAt)}</span>}</span>;
             },
           },
           {
@@ -2503,6 +2503,9 @@ export function ClientInvoicesPage() {
               </p>
             )}
             {/* Client Portal Document 3 points 1–2: the due date runs from the receipt date entered by Delbros; legacy invoices keep their recorded due date. */}
+            {!cancelled(inv) && inv.acknowledgedAt && (
+              <p className="text-sm text-ink-2"><span className="text-muted">SOA received on</span> <strong>{formatDate(inv.acknowledgedAt)}</strong>{inv.acknowledgedVia ? ` · ${inv.acknowledgedVia}` : ""} (recorded by Delbros)</p>
+            )}
             {!cancelled(inv) && (
               <p className={cn("rounded-xl px-4 py-3 text-sm", inv.dueBasis === "Acknowledgment" && !inv.acknowledgedAt ? "bg-warning-bg" : "bg-surface-alt text-ink-2")}>
                 {dueBasisNote(inv)}

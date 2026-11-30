@@ -24,6 +24,22 @@ export function csvValue(v: unknown) {
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) && !Number.isNaN(Date.parse(v))) return `${formatDateTime(v)} PHT`;
   return v;
 }
+// Designer fix list P03 (Client Portal Document 1 §4/§5): internal rule codes (BR-11, DBL-ALO-005, Q-PTL-03 …) are never shown to clients.
+const RULE = String.raw`(?:(?:BR|DBL)-(?:[A-Z]{2,4}-)?\d{2,3}[A-Z]?|Q-[A-Z]{2,4}-\d{2})`;
+const RULE_ONLY = new RegExp(String.raw`\s*\(${RULE}(?:\s*(?:[,/;&]|and)\s*${RULE})*\)`, 'g');
+const RULE_INLINE = new RegExp(String.raw`${RULE}(?:\s*[,;/]\s*|\s+[—·-]\s+)?`, 'g');
+/** Removes internal rule codes from text shown to a client: "Rescue charge (BR-11)" → "Rescue charge". */
+export function stripRuleCodes(s: string) {
+  if (!/(?:BR|DBL|Q)-|\((?:proposed|provisional)/i.test(s)) return s;
+  return s.replace(RULE_ONLY, '').replace(RULE_INLINE, '').replace(/\s*\((?:proposed|provisional)(?:\s*[,—-]\s*[^)]*)?\)/gi, '').replace(/\(\s*\)/g, '').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').replace(/ {2,}/g, ' ').replace(/\s+([.,;:])/g, '$1').trim();
+}
+/** stripRuleCodes on every string inside an API result (objects, arrays); keys and non-string values are left alone. */
+export function stripRuleCodesDeep<T>(v: T): T {
+  if (typeof v === 'string') return stripRuleCodes(v) as T;
+  if (Array.isArray(v)) return v.map((x) => stripRuleCodesDeep(x)) as T;
+  if (v && typeof v === 'object') { for (const k of Object.keys(v)) (v as Record<string, unknown>)[k] = stripRuleCodesDeep((v as Record<string, unknown>)[k]); }
+  return v;
+}
 /** DD-MMM-YYYY, e.g. 06-Sep-2026 */
 export function formatDate(iso?: string | null) {
   if (!iso) return '—';

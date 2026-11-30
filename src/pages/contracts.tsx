@@ -63,7 +63,8 @@ export function ClientContractsPage() {
                     {/* Timeline 3 review: the bond set on each contract (not a single global amount), and whether it is still held. */}
                     <td className="text-right tabular">
                       {c.cashDeposit ? formatPhp(c.cashDeposit) : "—"}
-                      <span className="block text-sm text-muted">{c.bondHeld ? "held" : c.bonds[0]?.outcome ? c.bonds[0].outcome.kind.toLowerCase() : c.cashDeposit ? "not held" : ""}</span>
+                      {/* Designer fix list P18: an ended contract shows the bond received under it (as signed); current amounts are on active contracts (Q03). */}
+                      <span className="block text-sm text-muted">{c.status !== "Active" && c.cashDeposit ? "as signed · " : ""}{c.bondHeld ? "held" : c.bonds[0]?.outcome ? c.bonds[0].outcome.kind.toLowerCase() : c.cashDeposit ? "not held" : ""}</span>
                     </td>
                   </tr>
                 ))}
@@ -91,8 +92,10 @@ function Term({ label, children }: { label: string; children: React.ReactNode })
 
 function ContractDetail({ c, eqName, onRequest }: { c: Ct; eqName: (c: string) => string; onRequest: () => void }) {
   const left = c.expiryDate && c.status === "Active" ? daysFromToday(c.expiryDate) : undefined;
-  const signed = c.history?.find((h) => h.status === "Signed")?.at;
-  const notarized = c.history?.find((h) => h.status === "Notarized")?.at;
+  // Designer fix list P18: the signed / notarized date also comes from the uploaded signed and notarized copies.
+  const docAt = (kind: string) => (c.documents as { kind?: string; at?: string }[] | undefined)?.find((d) => d.kind === kind)?.at;
+  const signed = c.history?.find((h) => h.status === "Signed")?.at ?? docAt("Signed copy");
+  const notarized = c.history?.find((h) => h.status === "Notarized")?.at ?? docAt("Notarized copy");
   const pt = c.preTermination;
   const t = c.terms;
   const nextNotice = c.renewalNotices.find((n) => !n.sent);
@@ -138,9 +141,9 @@ function ContractDetail({ c, eqName, onRequest }: { c: Ct; eqName: (c: string) =
       {/* Terms, with the lock-in end, BR-15 fee, minimum billing days and renewal notices. */}
       <dl className="mb-6 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-3 lg:grid-cols-4">
         <Term label="Billing cycle">{c.billingCycle}</Term>
-        <Term label="Credit term">{c.creditTermDays} days<span className="block text-sm font-normal text-muted">new invoices: from the date the billing was received, as recorded by Delbros; earlier invoices keep their recorded due date</span></Term>
+        <Term label="Credit term">{c.creditTermDays} days<span className="block text-sm font-normal text-muted">new invoices: from the date you received the Statement of Account (SOA), as recorded by Delbros; earlier invoices keep their recorded due date</span></Term>
         <Term label="Cash bond (this contract)">{formatPhp(c.cashDeposit)}
-          <span className="block text-sm font-normal text-muted">balance now {formatPhp(c.bondHeld)} · consumable, not refundable{c.cashDeposit !== t.cashBond ? ` · current ${c.contractType} amount ${formatPhp(t.cashBond)}` : ""}</span></Term>
+          <span className="block text-sm font-normal text-muted">balance now {formatPhp(c.bondHeld)} · consumable{c.cashDeposit !== t.cashBond ? ` · current ${c.contractType} amount ${formatPhp(t.cashBond)}` : ""}</span></Term>
         <Term label="E-wallet requirement">{formatPhp(t.ewallet)}<span className="block text-sm font-normal text-muted">{CONTRACT_TYPES[c.contractType]?.name ?? c.contractType} starting amount</span></Term>
         <Term label="Lock-in period">
           {c.lockInMonths ? <>{c.lockInMonths} months<span className="block text-sm font-normal text-muted">ends {formatDate(c.lockInEnd)}</span></> : "None"}
@@ -186,9 +189,18 @@ function ContractDetail({ c, eqName, onRequest }: { c: Ct; eqName: (c: string) =
             {c.initialCosts.lines.map((l) => (
               <tr key={l.label}><td className="py-1 pr-3 text-ink-2">{l.label}</td><td className="py-1 text-right">{formatPhp(l.amount)}</td></tr>
             ))}
-            <tr className="border-t border-line font-semibold text-ink"><td className="pr-3 pt-2">Total initial costs</td><td className="pt-2 text-right">{formatPhp(c.initialCosts.total)}</td></tr>
+            <tr className="border-t border-line font-semibold text-ink"><td className="pr-3 pt-2">Total initial costs{c.initialCosts.advance ? " (before the advance payment)" : ""}</td><td className="pt-2 text-right">{formatPhp(c.initialCosts.total)}</td></tr>
+            {/* Delbros client decision Q13: the Spot Lease 10-day advance payment is part of the initial costs — per unit released, so it is listed by type. */}
+            {c.initialCosts.advance && (
+              <tr><td colSpan={2} className="pt-3 text-ink-2">
+                Advance payment — {c.initialCosts.advance.days} days' rental per unit, paid before the unit is released:
+                <span className="mt-1 block">{c.initialCosts.advance.perUnit.map((a) => `${eqName(a.equipmentType)} ${formatPhp(a.amount)}`).join(" · ")}</span>
+              </td></tr>
+            )}
           </tbody>
         </table>
+        {/* Delbros client decision Q03: upgrading from QLP to LTL needs only the additional bond and e-wallet amounts. */}
+        {c.initialCosts.upgradeNote && <p className="mt-2 text-sm text-muted">{c.initialCosts.upgradeNote}</p>}
       </div>
 
       {/* Entitlement and daily rates for every equipment type. */}
@@ -256,7 +268,11 @@ function ContractDetail({ c, eqName, onRequest }: { c: Ct; eqName: (c: string) =
       <h3 className="mb-1.5 text-base font-semibold tracking-tight text-ink">Branches covered</h3>
       <p className="mb-2 text-sm text-ink-2">
         {c.branches.covered.map((b) => b.name).join(", ")}
-        <span className="block text-sm text-muted">The branches enabled for your account — the same list New EWA offers. Pickups and releases happen only at these branches. Every covered branch is listed below, with zeros where there has been no activity yet.</span>
+        <span className="block text-sm text-muted">
+          The branches enabled for your account — the same list New EWA offers. Pickups and releases happen only at these branches.{" "}
+          {/* Designer fix list P18: an ended contract with no activity has no table, so the text does not promise one. */}
+          {c.branches.activity.length ? "Every branch with activity under this contract is listed below, with zeros where there was none." : "No EWAs or releases were recorded under this contract."}
+        </span>
       </p>
       {!!c.branches.activity.length && (
         <div className="mb-2 overflow-x-auto">

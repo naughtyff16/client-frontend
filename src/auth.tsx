@@ -17,6 +17,7 @@ import {
   type PortalSignInResult,
 } from "./lib/api-client";
 import { Button, Modal, useToast } from "./lib/ui";
+import { stripRuleCodes } from "./lib/shared";
 
 type Session = ReturnType<typeof api.auth.me>;
 /** Why the user is back on the sign-in page — shown there once. */
@@ -268,9 +269,10 @@ export function useAction<V, R>(
       opts.onSuccess?.(r);
     },
     onError: (e) =>
-      toast.error(e instanceof ApiError ? e.message : "Something went wrong"),
+      toast.error(e instanceof ApiError ? stripRuleCodes(e.message) : "Something went wrong"),
   });
 }
 
+// Designer fix list P03: no internal rule codes in messages shown to the client.
 export const errMessage = (e: unknown) =>
-  e instanceof ApiError ? e.message : e ? String(e) : undefined;
+  e instanceof ApiError ? stripRuleCodes(e.message) : e ? String(e) : undefined;

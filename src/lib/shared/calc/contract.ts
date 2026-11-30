@@ -19,15 +19,24 @@ export interface ContractTypeTerms {
   /** Not given for Spot Lease in the document — the contract's own signed payment method applies. Dishonored check likewise. */
   paymentMethods?: string[];
 }
+// Delbros client decisions (26-Nov-2026) Q05 / C05: the e-wallet pays rescue, repair and debit memos only — it is not a way to pay the chassis
+// (lease) invoices, so it is no longer listed in a contract's payment methods. Q03: QLP cash bond ₱10,000 and e-wallet ₱5,000; LTL = QLP plus
+// ₱10,000 bond and ₱5,000 e-wallet (₱20,000 / ₱10,000). Spot Lease amounts are not yet confirmed (Q03).
 export const CONTRACT_TERMS: Record<ContractType, ContractTypeTerms> = {
   LTL: { cashBond: 20_000, ewallet: 10_000, nonReturn: 5.75, nonReturnBasis: 'per unit', dishonoredCheck: 500, deferredCheck: 500, handlingFee: 200, adminCost: 80,
-    paymentMethods: ['Check', 'Fund / bank transfer', 'E-wallet'] },
+    paymentMethods: ['Check', 'Fund / bank transfer'] },
   QLP: { cashBond: 10_000, ewallet: 5_000, nonReturn: 5.75, nonReturnBasis: 'per unit', dishonoredCheck: 500, deferredCheck: 5_000, handlingFee: 200, adminCost: 80,
-    paymentMethods: ['Cash', 'Check', 'E-wallet', 'Bank transfer'] },
+    paymentMethods: ['Cash', 'Check', 'Bank transfer'] },
   SPL: { cashBond: 20_000, ewallet: 10_000, nonReturn: 5.75, nonReturnBasis: 'per chassis per day', deferredCheck: 300, handlingFee: 200, adminCost: 80 },
 };
-/** The client-facing initial costs of a contract (Document 1 §1.5): cash bond, e-wallet starting amount, handling fee and administrative cost. */
-export function initialCostSummary(type: ContractType) {
+/** Spot Lease: 10 days' rental paid in advance, before the unit is released (Delbros contract-creation flow; client decision Q13: in the initial costs). */
+export const SPOT_ADVANCE_DAYS = 10;
+/**
+ * The client-facing initial costs of a contract (Document 1 §1.5): cash bond, e-wallet starting amount, handling fee and administrative cost.
+ * Spot Lease adds the 10-day advance payment per unit released, by equipment type (it depends on the units taken, so it is not in the total).
+ * LTL states the upgrade rule from a QLP contract (client decision Q03): the client pays only the additional bond and e-wallet amounts.
+ */
+export function initialCostSummary(type: ContractType, rates: { equipmentType: string; dailyRate: number }[] = []) {
   const t = CONTRACT_TERMS[type];
   const lines = [
     { label: 'Cash bond', amount: t.cashBond },
@@ -35,7 +44,14 @@ export function initialCostSummary(type: ContractType) {
     { label: 'Handling fee', amount: t.handlingFee },
     { label: 'Administrative cost', amount: t.adminCost },
   ];
-  return { lines, total: lines.reduce((a, l) => a + l.amount, 0) };
+  const advance = type === 'SPL' && rates.length
+    ? { days: SPOT_ADVANCE_DAYS, perUnit: rates.map((r) => ({ equipmentType: r.equipmentType, amount: Math.round(r.dailyRate * SPOT_ADVANCE_DAYS * 100) / 100 })) }
+    : undefined;
+  const q = CONTRACT_TERMS.QLP;
+  const upgradeNote = type === 'LTL'
+    ? `Upgrading from a QLP contract: an additional ₱${(t.cashBond - q.cashBond).toLocaleString('en-PH')} cash bond and ₱${(t.ewallet - q.ewallet).toLocaleString('en-PH')} e-wallet are paid.`
+    : undefined;
+  return { lines, total: lines.reduce((a, l) => a + l.amount, 0), advance, upgradeNote };
 }
 /**
  * Client Portal Document 2 D-04: the client's termination-fee cases, in the client's own words. The "6 months" basis (elapsed or remaining

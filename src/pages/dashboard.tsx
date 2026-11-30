@@ -199,7 +199,23 @@ export function ClientDashboard() {
                 <p className="mt-1 text-sm text-muted">{formatPhp(x.onHire.reduce((a, u) => a + (u.accrued ?? 0), 0))} accrued</p>
               )}
             </div>
-            <p className="text-2xl font-semibold tracking-tight tabular text-ink">{x.onHire.length}</p>
+            {/* Designer fix list P01: on hire against the units the active contracts allow. */}
+            <p className="whitespace-nowrap text-2xl font-semibold tracking-tight tabular text-ink">
+              {x.onHire.length}
+              {x.contractUnits > 0 && <span className="text-base font-medium text-muted"> of {x.contractUnits}</span>}
+            </p>
+          </div>
+          {/* Designer fix list P01 (draft 3.4-02): open EWAs — active, partly used or waiting for an extension. */}
+          <div className="flex items-start justify-between gap-4 border-t border-line pt-5">
+            <div>
+              <p className="text-sm font-medium text-muted">Open EWAs</p>
+              <p className="mt-1 text-sm text-muted">
+                <Link to="/client/ewa" className="hover:underline">
+                  {x.openEwas.nearestExpiry ? `Next expires ${formatDateTime(x.openEwas.nearestExpiry)}` : "View EWAs"}
+                </Link>
+              </p>
+            </div>
+            <p className="text-2xl font-semibold tracking-tight tabular text-ink">{x.openEwas.count}</p>
           </div>
           {/* Review 1.1 (RPT-009 / CLT-011): active contracts with the nearest expiry. */}
           <div className="flex items-start justify-between gap-4 border-t border-line pt-5">
@@ -349,7 +365,8 @@ function OnHireCard({ x, eqName, onReturn, onDocs }: { x: Dash; eqName: (c?: str
   const types = new Set(x.onHire.map((u) => u.chassisType));
   return (
     <Card className="lg:col-span-2">
-      <CardHeader title="On-hire equipment" description={`All ${x.onHire.length} chassis assigned to you (${[...types].map((t) => `${x.onHire.filter((u) => u.chassisType === t).length} ${eqName(t)}`).join(", ") || "none"}). Charges accrue daily at your contract rate until the unit is returned (Gate In).`} />
+      {/* Designer fix list P02 / Client Portal Document 1 §1.3: the section label is "Unit". */}
+      <CardHeader title="Unit" description={`All ${x.onHire.length} chassis assigned to you (${[...types].map((t) => `${x.onHire.filter((u) => u.chassisType === t).length} ${eqName(t)}`).join(", ") || "none"}). Charges accrue daily at your contract rate until the unit is returned (Gate In).`} />
       {x.onHire.length ? (
         <div className="text-sm">
           <MiniHead cols={cn("lg:grid", cols, "sm:hidden")}>
@@ -438,7 +455,7 @@ function WalletCard({ x }: { x: Dash }) {
           {x.walletTxns.map((t) => (
             <li key={t.id} className="flex justify-between gap-3 py-3 text-sm first:pt-0">
               <span className="min-w-0">
-                <span className="block">{formatDate(t.at)} · {t.type === "Replenishment" ? "Top-up" : t.type === "Reversal" ? "Reversal" : t.category === "Adjustment" ? (t.amount >= 0 ? "Credit memo" : "Debit memo") : t.category === "Contract-termination lease" ? "Debit memo" : t.category ?? t.type}</span>
+                <span className="block">{formatDate(t.at)} · {t.type === "Replenishment" ? "Top-up" : t.type === "Reversal" ? (t.amount >= 0 ? "Credit memo" : "Debit memo") : t.category === "Adjustment" ? (t.amount >= 0 ? "Credit memo" : "Debit memo") : t.category === "Contract-termination lease" ? "Debit memo" : t.category ?? t.type}</span>
                 <span className="block truncate text-sm text-muted">{[t.referenceType, t.referenceId].filter(Boolean).join(" ")}</span>
               </span>
               <span className="shrink-0 whitespace-nowrap text-right">
@@ -452,7 +469,7 @@ function WalletCard({ x }: { x: Dash }) {
         <p className="mb-4 text-sm text-muted">No transactions.</p>
       )}
       <div className="mt-auto flex flex-wrap items-start justify-between gap-2 border-t border-line pt-4 text-sm">
-        <span className="min-w-0 flex-1 text-muted">Cash bond balance {formatPhp(x.cashBond.held)} · consumable — applied to amounts you owe; not refundable</span>
+        <span className="min-w-0 flex-1 text-muted">Cash bond balance {formatPhp(x.cashBond.held)} · consumable — applied to amounts you owe</span>
         <Link to="/client/ewallet" className={linkCls}>View full ledger</Link>
       </div>
     </Card>

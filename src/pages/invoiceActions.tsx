@@ -55,18 +55,18 @@ export function BillingCoverage({ invs, cycle, week }: { invs: InvRow[]; cycle?:
 /** Client Portal Document 3: the Due cell — a receipt-basis invoice has no due date until Delbros records the receipt date. */
 export function dueText(i: { dueDate: string; dueBasis?: string; status?: string }) {
   if (i.status === "Cancelled") return "—";
-  if (!i.dueDate) return i.dueBasis === "Acknowledgment" ? "Awaiting receipt date" : "—";
+  if (!i.dueDate) return i.dueBasis === "Acknowledgment" ? "Awaiting SOA receipt date" : "—";
   return formatDate(i.dueDate);
 }
 /** Client Portal Document 3 points 1–2: what the due date is counted from (the receipt date entered by Delbros), for the invoice view and the printed copy. */
 export function dueBasisNote(i: { dueDate: string; dueBasis?: string; acknowledgedAt?: string; acknowledgedVia?: string; creditTermDays: number; invoiceDate: string }) {
   if (i.dueBasis === "Acknowledgment") {
     return i.acknowledgedAt
-      ? `Due ${formatDate(i.dueDate)} = billing received ${formatDate(i.acknowledgedAt)} (${i.acknowledgedVia ?? "recorded by Delbros"}) + ${i.creditTermDays} days.`
-      : `The ${i.creditTermDays}-day term starts on the date you received this billing, as recorded by Delbros (for example the date on your signed copy) — no due date until then.`;
+      ? `Due ${formatDate(i.dueDate)} = SOA received ${formatDate(i.acknowledgedAt)} (${i.acknowledgedVia ?? "recorded by Delbros"}) + ${i.creditTermDays} days.`
+      : `The ${i.creditTermDays}-day term starts on the date you receive the Statement of Account (SOA) for this billing, as recorded by Delbros (for example the date on your signed copy) — no due date until then.`;
   }
   if (i.dueBasis === "Invoice date") return `Due ${formatDate(i.dueDate)} = invoice date ${formatDate(i.invoiceDate)} + ${i.creditTermDays} days.`;
-  return `Due ${formatDate(i.dueDate)} — the due date recorded when this invoice was issued (issued before the acknowledgment rule; kept as is).`;
+  return `Due ${formatDate(i.dueDate)} — set when this invoice was issued.`;
 }
 
 type Coverage = Awaited<ReturnType<typeof api.portal.hireCoverage>>;

@@ -66,11 +66,10 @@ const LEDGER_TYPES: { type: string; sign: "+" | "−" | "±"; when: string }[] =
   { type: "Repair", sign: "−", when: "Chargeable repair from a job order" },
   { type: "Debit memo", sign: "−", when: "Other charges raised as a debit memo (e.g. Park & Fix, damage)" },
   { type: "Credit memo", sign: "+", when: "Approved correction in your favour, issued as a Credit Memo" },
-  { type: "Reversal", sign: "±", when: "Undoes an earlier entry; both stay on the ledger" },
 ];
-/** Ledger category → client-facing type name. */
-const typeName = (t: { type: string; category?: string }) =>
-  t.type === "Replenishment" ? "Top-up" : t.type === "Reversal" ? "Reversal"
+/** Ledger category → client-facing type name. Designer fix list P15 / decision C06: an approved correction (reversal) shows as a Credit Memo. */
+const typeName = (t: { type: string; category?: string; amount?: number }) =>
+  t.type === "Replenishment" ? "Top-up" : t.type === "Reversal" ? ((t.amount ?? 0) >= 0 ? "Credit memo" : "Debit memo")
     : ({ "Debit Memo": "Debit memo", "Credit Memo": "Credit memo", Adjustment: "Credit memo", "Contract-termination lease": "Debit memo" } as Record<string, string>)[t.category ?? ""] ?? t.category ?? t.type;
 
 /** A non-VAT Acknowledgement Receipt (Client Portal Document 1 §2.1) for a cleared top-up or cash-bond deposit — view and print / save as PDF. */
@@ -167,13 +166,15 @@ export function ClientEwalletPage() {
       ? { receiptNo: x.receiptNo, date: x.at, amount: x.amount, purpose: "E-wallet top-up", method: topup?.method ?? (direct ? w?.paymentMethod : undefined), reference: topup?.paymentRef ?? (direct ? w?.bankRef : undefined) } : null;
     return {
       id: x.id, fund: "E-wallet", at: x.at, type, sign: x.amount > 0 ? "in" : x.amount < 0 ? "out" : "none", amount: x.amount, balanceAfter: x.balanceAfter,
-      search: `${type} ${x.referenceType} ${x.referenceId ?? ""} ${x.receiptNo ?? ""} ${x.reason ?? ""}`,
+      search: `${x.id} ${type} ${x.referenceType} ${x.referenceId ?? ""} ${x.receiptNo ?? ""} ${x.reason ?? ""}`,
       reference: (
         <span className="block leading-tight">
+          {/* Designer fix list P14 (recheck): each e-wallet entry shows its own number, so "Correction of EWT-10" and "Corrected by EWT-11" point at visible rows. */}
+          <span className="font-mono text-sm text-muted">{x.id}</span>{" · "}
           {x.referenceType === "Rescue" ? (
             <>Rescue <Link to={`/client/rescue?open=${x.referenceId}`} className="font-mono text-brand-600 hover:underline">{x.referenceId}</Link></>
           ) : x.type === "Reversal" ? (
-            <>Reverses <span className="font-mono">{x.reversesId}</span></>
+            <>Correction of <span className="font-mono">{x.reversesId}</span></>
           ) : (
             <>{x.referenceType !== "Top-up" && `${x.referenceType} `}<span className="font-mono">{x.referenceId}</span></>
           )}
@@ -182,7 +183,7 @@ export function ClientEwalletPage() {
               <Badge tone="success" dot={false} icon={<FileText className="size-3" aria-hidden />}>Acknowledgement receipt</Badge>
             </button>
           )}
-          {x.reversedById && <span className="ml-1"><Badge tone="neutral" dot={false}>Reversed by {x.reversedById}</Badge></span>}
+          {x.reversedById && <span className="ml-1"><Badge tone="neutral" dot={false}>Corrected by {x.reversedById}</Badge></span>}
           {(x.reason || direct) && (
             <span className="block text-sm text-muted">
               {[x.reason, direct ? "Posted directly by Treasury — no portal request needed (e.g. the opening deposit)" : ""].filter(Boolean).join(" · ")}
@@ -226,7 +227,7 @@ export function ClientEwalletPage() {
         <KpiTile label="E-wallet minimum" value={w ? formatPhp(w.minimumBalance) : "—"} hint="Set in your contract" />
         <KpiTile label="Pending top-ups" value={pending.length} tone={pending.length ? "warning" : "default"}
           hint={pending.length ? `${formatPhp(pending.reduce((a, t) => a + t.amount, 0))} awaiting Treasury` : "None awaiting Treasury"} />
-        <KpiTile label="Cash bond balance" value={formatPhp(led.data?.bond.held ?? 0)} hint="Consumable — applied to amounts you owe; not refundable" />
+        <KpiTile label="Cash bond balance" value={formatPhp(led.data?.bond.held ?? 0)} hint="Consumable — applied to amounts you owe" />
       </div>
       <div className="mb-5 grid gap-5 lg:grid-cols-2">
         <Card>
@@ -309,6 +310,8 @@ type Reminder = { at: string; balance: number; trigger: number; to: string[]; ch
  */
 function LowBalanceCard({ w, reminders }: { w?: { balance: number; minimumBalance: number } | null; reminders?: Reminder[] }) {
   const ws = walletStateOf(w);
+  // Designer fix list P16: the amounts come from this client's own minimum (per contract type), not a fixed ₱10,000.
+  const min = formatPhp(reminders?.[0]?.trigger ?? w?.minimumBalance ?? 10000);
   return (
     <Card>
       <CardHeader title="E-wallet status" description="What a low balance affects" />
@@ -319,14 +322,14 @@ function LowBalanceCard({ w, reminders }: { w?: { balance: number; minimumBalanc
             <span className="mt-0.5 block text-sm font-normal text-ink-2">
               {k === "healthy" && "Nothing to do; charges are deducted as they arise."}
               {k === "near" && "Close to the minimum — consider a top-up. EWAs and rescues work as normal."}
-              {k === "below" && "Below the minimum — under ₱10,000 you get a system notification and an email to top up. EWA creation is not restricted."}
+              {k === "below" && `Below the minimum — under ${min} you get a system notification and an email to top up. EWA creation is not restricted.`}
               {k === "negative" && "Charges exceeded the balance and the shortfall is owed — please top up."}
             </span>
           </li>
         ))}
       </ul>
       <div className="mt-4 border-t border-line pt-4 text-sm">
-        <p className="mb-2 flex items-center gap-1.5 font-medium text-ink"><Mail className="size-4 text-muted" aria-hidden />Low-balance notifications (below ₱10,000)</p>
+        <p className="mb-2 flex items-center gap-1.5 font-medium text-ink"><Mail className="size-4 text-muted" aria-hidden />Low-balance notifications (below {min})</p>
         {reminders?.length ? (
           <ul className="space-y-1.5">
             {reminders.slice(0, 3).map((r, i) => (
@@ -336,7 +339,7 @@ function LowBalanceCard({ w, reminders }: { w?: { balance: number; minimumBalanc
               </li>
             ))}
           </ul>
-        ) : <p className="text-muted">None sent. You get a system notification and an email if your balance falls below ₱10,000.</p>}
+        ) : <p className="text-muted">None sent. You get a system notification and an email if your balance falls below {min}.</p>}
       </div>
     </Card>
   );
@@ -351,7 +354,7 @@ function BondCard({ bonds, onReceipt }: { bonds?: Bond[]; onReceipt: (d: ArDoc) 
   if (!bonds?.length) return null;
   return (
     <Card className="mb-5">
-      <CardHeader title="Cash bond" description="Your cash bond is consumable: Delbros applies it to amounts you owe under your contract, and it is no longer refundable. Each application appears in the ledger below (Cash bond tab)." />
+      <CardHeader title="Cash bond" description="Your cash bond is consumable: Delbros applies it to amounts you owe under your contract. Each application appears in the ledger below (Cash bond tab)." />
       <ul className="divide-y divide-line">
         {bonds.map((b) => (
           <li key={b.id} className="flex flex-wrap items-start justify-between gap-3 py-3 text-sm first:pt-0 last:pb-0">
@@ -365,9 +368,6 @@ function BondCard({ bonds, onReceipt }: { bonds?: Bond[]; onReceipt: (d: ArDoc) 
                 <span className="mt-0.5 block text-sm text-ink-2">
                   {b.outcome.kind} {formatDate(b.outcome.at)} · {formatPhp(b.outcome.amount)} · ref <span className="font-mono">{b.outcome.reference}</span>
                 </span>
-              )}
-              {!b.outcome && b.refund && (
-                <span className="mt-0.5 block text-sm text-ink-2">Refunded {formatDate(b.refund.date)} · {formatPhp(b.refund.amount)} · ref <span className="font-mono">{b.refund.reference}</span> (before the consumable rule)</span>
               )}
             </span>
             <span className="flex flex-col items-end gap-2">
