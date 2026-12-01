@@ -469,7 +469,7 @@ function WalletCard({ x }: { x: Dash }) {
         <p className="mb-4 text-sm text-muted">No transactions.</p>
       )}
       <div className="mt-auto flex flex-wrap items-start justify-between gap-2 border-t border-line pt-4 text-sm">
-        <span className="min-w-0 flex-1 text-muted">Cash bond balance {formatPhp(x.cashBond.held)} · consumable — applied to amounts you owe</span>
+        <span className="min-w-0 flex-1 text-muted">Cash bond balance {formatPhp(x.cashBond.held)} · held for the contract, not used for charges; if you do not renew, it is used for what you owe</span>
         <Link to="/client/ewallet" className={linkCls}>View full ledger</Link>
       </div>
     </Card>

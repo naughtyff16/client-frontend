@@ -168,6 +168,25 @@ function rescueNotified(r: RescueRequest, c: Client): EwaDelivery[] {
   return out;
 }
 
+/**
+ * Client decision Q11: the reference of a debit memo, as on the Delbros Nationwide DM Monitoring ("EIR/JO Reference" + "Chassis No."):
+ * the job order, rescue, Park & Fix record or gate pass (EIR) it bills, with the chassis.
+ */
+function debitMemoSource(memoNo?: string) {
+  const m = memoNo ? db.memos.find((x) => x.memoNo === memoNo) : undefined;
+  if (!m) return undefined;
+  const jo = m.joNo ? db.jobOrders.find((j) => j.joNo === m.joNo) : undefined;
+  if (jo) return `Job order ${jo.joNo} · chassis ${jo.chassisNo}`;
+  const rid = m.rescueNo ?? (m.referenceType === 'Rescue' ? m.referenceId : undefined);
+  const r = rid ? db.rescues.find((x) => x.rescueNo === rid) : undefined;
+  if (r) return `Rescue ${r.rescueNo} · chassis ${r.chassisNo}`;
+  const pf = m.referenceType === 'Park & Fix' ? db.parkFix.find((p) => p.id === m.referenceId) : undefined;
+  if (pf) return `Park & Fix ${pf.id} · chassis ${pf.chassisNo}`;
+  const gp = m.referenceId ? db.gatePasses.find((g) => g.gatePassNo === m.referenceId) : undefined;
+  if (gp) return `EIR ${gp.gatePassNo} · chassis ${gp.chassisNo}`;
+  return undefined;
+}
+
 /** Notification links are written for the staff app; a portal user gets the matching portal screen (record opened when the screen supports it). */
 function portalLink(link?: string) {
   if (!link) return '/client';
@@ -3367,6 +3386,7 @@ export const api = {
         const txns = db.ewalletTxns.filter((t) => t.clientCode === code).map((t) => ({
           ...t, category: t.category ?? ewalletCategory(t.type, t.referenceType),
           debitMemoNo: t.referenceType === 'Rescue' ? db.rescues.find((r) => r.rescueNo === t.referenceId)?.debitMemoNo : t.referenceType === 'Debit Memo' ? t.referenceId : undefined,
+          debitMemoFor: t.referenceType === 'Debit Memo' ? debitMemoSource(t.referenceId) : undefined,
           agingSyncedAt: t.type === 'Replenishment' ? undefined : t.at,
         }));
         // Screen Inventory: Cash Bond is the second fund type in the same ledger, kept as a separate balance.

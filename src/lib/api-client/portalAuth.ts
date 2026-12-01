@@ -328,8 +328,12 @@ export async function requestPortalAccess(f: ClientPortalForm, inviteToken?: str
       payeeName: supplier!.payeeName, vatStatus: supplier!.vatStatus, category: supplier!.supplierType, paymentMethod: 'Check' });
     db.users.push({ userId: email, name: f.clientName.trim(), designation: 'Vendor', status: 'Inactive', realm: 'VENDOR_PORTAL', vendorId: subjectId, branchCode: f.branchCode, branchAccess: [], email, roles: ['VENDOR'], password: f.password, failed: 0 });
     reviewer = p.support.vendor;
+    // Client decision Q17: Procurement (Asset & Procurement — vendor sourcing and vendor profiles, per the Delbros gap analysis and the
+    // Procurement & Accounting tracker) reviews and accredits the supplier. Accounting is informed: it prepares the supplier's checks.
     const aps = db.users.filter((u) => u.realm === 'INTERNAL' && u.roles.some((r) => r === 'APS_OFFICER' || r === 'APS_MANAGER')).map((u) => u.userId);
+    const acctg = db.users.filter((u) => u.realm === 'INTERNAL' && u.status === 'Active' && u.roles.includes('ACCOUNTING')).map((u) => u.userId);
     notify('vendor.portal_registered', `New vendor portal request: ${f.clientName.trim()}`, `TIN ${f.tin.trim()} · ${supplier!.supplierType} · ${supplier!.vatStatus} · checks payable to ${supplier!.payeeName} · ${f.documents.length} document(s) — review and accredit the supplier.`, { extraUsers: aps, link: '/procurement/vendors' });
+    notify('vendor.check_details', `New supplier for check preparation: ${f.clientName.trim()}`, `Checks payable to ${supplier!.payeeName} · ${supplier!.vatStatus} · TIN ${f.tin.trim()}. Procurement reviews and accredits the supplier first.`, { extraUsers: acctg, link: '/procurement/vendors' });
   } else {
     subjectId = nextNo('CL', 'C-', 5);
     // Document 3 point 6: the inviting AE is the account's default AE (never assigned by branch).

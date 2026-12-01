@@ -54,8 +54,8 @@ export function initialCostSummary(type: ContractType, rates: { equipmentType: s
   return { lines, total: lines.reduce((a, l) => a + l.amount, 0), advance, upgradeNote };
 }
 /**
- * Client Portal Document 2 D-04: the client's termination-fee cases, in the client's own words. The "6 months" basis (elapsed or remaining
- * term), the exact boundary, how remaining PDCs are valued and which units / rates count are still to be clarified, so no amount is computed.
+ * Client Portal Document 2 D-04: the client's termination-fee cases, in the client's own words ("BELOW 6 MOS … IF 6 MOS ABOVE"), so exactly
+ * 6 months falls in the 3-month case (client decision Q06). No amount is computed: staff type the fee (Document 3 point 4, decision C07).
  */
 /** Delbros Data Master File ("Type of contract"): QLP — no termination fee; Spot Lease — return anytime, no termination fee; LTL — with termination fee. */
 export const TERMINATION_FEE_APPLIES: Record<ContractType, boolean> = { LTL: true, SPL: false, QLP: false };
@@ -70,7 +70,7 @@ export const ONE_TIME_FEES_NOTE = 'one-time, collected with the initial monetary
 /** Client Portal Document 2 D-04 — kept as guidance only: Document 3 point 4 makes the fee a staff-entered amount (no built-in formula). */
 export const TERMINATION_FEE_RULE = [
   'Below 6 months: the remaining post-dated checks (PDC) automatically serve as the termination fee.',
-  '6 months and above: 3 months’ chassis rental per unit is the termination fee.',
+  '6 months and above (including exactly 6 months): 3 months’ chassis rental per unit is the termination fee.',
 ] as const;
 /** Payment methods a contract allows: its type's list (Document 1 §3), else the contract's own signed method. */
 export const paymentMethodsFor = (type?: ContractType, signed?: string) =>

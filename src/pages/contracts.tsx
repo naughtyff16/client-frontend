@@ -143,7 +143,7 @@ function ContractDetail({ c, eqName, onRequest }: { c: Ct; eqName: (c: string) =
         <Term label="Billing cycle">{c.billingCycle}</Term>
         <Term label="Credit term">{c.creditTermDays} days<span className="block text-sm font-normal text-muted">new invoices: from the date you received the Statement of Account (SOA), as recorded by Delbros; earlier invoices keep their recorded due date</span></Term>
         <Term label="Cash bond (this contract)">{formatPhp(c.cashDeposit)}
-          <span className="block text-sm font-normal text-muted">balance now {formatPhp(c.bondHeld)} · consumable{c.cashDeposit !== t.cashBond ? ` · current ${c.contractType} amount ${formatPhp(t.cashBond)}` : ""}</span></Term>
+          <span className="block text-sm font-normal text-muted">balance now {formatPhp(c.bondHeld)} · not used for charges while the contract runs; if you do not renew, it is used for what you owe{c.cashDeposit !== t.cashBond ? ` · current ${c.contractType} amount ${formatPhp(t.cashBond)}` : ""}</span></Term>
         <Term label="E-wallet requirement">{formatPhp(t.ewallet)}<span className="block text-sm font-normal text-muted">{CONTRACT_TYPES[c.contractType]?.name ?? c.contractType} starting amount</span></Term>
         <Term label="Lock-in period">
           {c.lockInMonths ? <>{c.lockInMonths} months<span className="block text-sm font-normal text-muted">ends {formatDate(c.lockInEnd)}</span></> : "None"}

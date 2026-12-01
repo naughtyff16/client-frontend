@@ -3,7 +3,7 @@
 //  • top-up form: transfer date, method and sending bank, rules, upload limits, remarks, confirmation, duplicate check
 //  • client-facing ledger types (top-up, rescue, repair, debit memo, credit memo, reversal) · cash bond held and its history
 //  • non-VAT Acknowledgement Receipts for cleared top-ups and cash-bond deposits · low-balance email reminders
-// Client Portal Document 2 R-11: the cash bond is consumable (applied to amounts owed) and no longer refundable. D-02: notification below ₱10,000.
+// Client decisions Q03 / C02: the cash bond is not used for charges during the contract; if the client does not renew, it is used for what they owe. D-02: notification below ₱10,000.
 // Client Portal Document 1 §2.1–§2.3: no e-wallet / cash-bond computation, no refund rules, no withdrawal request, no Adjustment /
 // Contract-termination lease / Refund entry types and no Provisional Receipt workflow are shown to the client.
 import { useState, type ReactNode } from "react";
@@ -178,6 +178,8 @@ export function ClientEwalletPage() {
           ) : (
             <>{x.referenceType !== "Top-up" && `${x.referenceType} `}<span className="font-mono">{x.referenceId}</span></>
           )}
+          {/* Client decision Q11: a debit memo also shows what it bills — job order / rescue / EIR and the chassis (Delbros DM reference). */}
+          {x.debitMemoFor && <span className="block text-sm text-muted">for {x.debitMemoFor}</span>}
           {ar && (
             <button type="button" className="ml-1 align-middle" title="View / print the non-VAT Acknowledgement Receipt" onClick={(ev) => { ev.stopPropagation(); setReceipt(ar); }}>
               <Badge tone="success" dot={false} icon={<FileText className="size-3" aria-hidden />}>Acknowledgement receipt</Badge>
@@ -227,7 +229,7 @@ export function ClientEwalletPage() {
         <KpiTile label="E-wallet minimum" value={w ? formatPhp(w.minimumBalance) : "—"} hint="Set in your contract" />
         <KpiTile label="Pending top-ups" value={pending.length} tone={pending.length ? "warning" : "default"}
           hint={pending.length ? `${formatPhp(pending.reduce((a, t) => a + t.amount, 0))} awaiting Treasury` : "None awaiting Treasury"} />
-        <KpiTile label="Cash bond balance" value={formatPhp(led.data?.bond.held ?? 0)} hint="Consumable — applied to amounts you owe" />
+        <KpiTile label="Cash bond balance" value={formatPhp(led.data?.bond.held ?? 0)} hint="Held for the contract — not used for charges" />
       </div>
       <div className="mb-5 grid gap-5 lg:grid-cols-2">
         <Card>
@@ -347,14 +349,16 @@ function LowBalanceCard({ w, reminders }: { w?: { balance: number; minimumBalanc
 
 /**
  * Cash bond: what is held, its receipt, and — for an ended contract — how it was closed. Client Portal Document 1 §2.2 / §2.3: no
- * computation, deductions, refund rules, withdrawal request or approval chain. Document 2 R-11: the bond is consumable — applied to
- * amounts owed — and no longer refundable (which obligations, when and who authorizes: Delbros to confirm). Past refunds stay as history.
+ * computation, deductions, refund rules, withdrawal request or approval chain. Past refunds stay as history.
+ * Client decisions Q01 / Q03 / C02 read with Delbros feedback §2.3: the bond is not used for charges while the contract runs (the e-wallet
+ * pays rescue, repair and debit memos); if the client does not renew, it is used for what they owe under the contract — never paid back.
  */
+const BOND_RULE_TEXT = "Your cash bond stays with Delbros for the whole contract and is not used for charges — the e-wallet pays rescue, repair and debit memos. If you do not renew, the bond is used for what you owe under the contract. Its history is in the ledger below (Cash bond tab).";
 function BondCard({ bonds, onReceipt }: { bonds?: Bond[]; onReceipt: (d: ArDoc) => void }) {
   if (!bonds?.length) return null;
   return (
     <Card className="mb-5">
-      <CardHeader title="Cash bond" description="Your cash bond is consumable: Delbros applies it to amounts you owe under your contract. Each application appears in the ledger below (Cash bond tab)." />
+      <CardHeader title="Cash bond" description={BOND_RULE_TEXT} />
       <ul className="divide-y divide-line">
         {bonds.map((b) => (
           <li key={b.id} className="flex flex-wrap items-start justify-between gap-3 py-3 text-sm first:pt-0 last:pb-0">
