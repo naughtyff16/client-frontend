@@ -320,13 +320,16 @@ export async function requestPortalAccess(f: ClientPortalForm, inviteToken?: str
   const name = `${f.firstName.trim()} ${f.lastName.trim()}`;
   const submittedAt = nowIso();
   let subjectId: string; let reviewer: PortalContact;
+  // Client decision Q17: the supplier details Accounts Payable needs for check preparation.
+  const supplier = vendor ? { payeeName: f.payeeName!.trim(), vatStatus: f.vatStatus!, supplierType: f.supplierType!.trim() } : undefined;
   if (vendor) {
     subjectId = `V-${String(Math.max(0, ...db.vendors.map((v) => Number(v.vendorId.replace(/\D/g, '')) || 0)) + 1).padStart(3, '0')}`;
-    db.vendors.push({ vendorId: subjectId, name: f.clientName.trim(), tin: f.tin.trim(), address: f.address1.trim(), email, paymentTerms: 'To be agreed', status: 'Pending', contactPerson: name, phone: f.phone.trim(), portalAccess: false, portalUserId: email, statusReason: 'Portal access request — Procurement review' });
+    db.vendors.push({ vendorId: subjectId, name: f.clientName.trim(), tin: f.tin.trim(), address: f.address1.trim(), email, paymentTerms: 'To be agreed', status: 'Pending', contactPerson: name, phone: f.phone.trim(), portalAccess: false, portalUserId: email, statusReason: 'Portal access request — Procurement review',
+      payeeName: supplier!.payeeName, vatStatus: supplier!.vatStatus, category: supplier!.supplierType, paymentMethod: 'Check' });
     db.users.push({ userId: email, name: f.clientName.trim(), designation: 'Vendor', status: 'Inactive', realm: 'VENDOR_PORTAL', vendorId: subjectId, branchCode: f.branchCode, branchAccess: [], email, roles: ['VENDOR'], password: f.password, failed: 0 });
     reviewer = p.support.vendor;
     const aps = db.users.filter((u) => u.realm === 'INTERNAL' && u.roles.some((r) => r === 'APS_OFFICER' || r === 'APS_MANAGER')).map((u) => u.userId);
-    notify('vendor.portal_registered', `New vendor portal request: ${f.clientName.trim()}`, `TIN ${f.tin.trim()} · ${f.documents.length} document(s) — review and accredit the supplier.`, { extraUsers: aps, link: '/procurement/vendors' });
+    notify('vendor.portal_registered', `New vendor portal request: ${f.clientName.trim()}`, `TIN ${f.tin.trim()} · ${supplier!.supplierType} · ${supplier!.vatStatus} · checks payable to ${supplier!.payeeName} · ${f.documents.length} document(s) — review and accredit the supplier.`, { extraUsers: aps, link: '/procurement/vendors' });
   } else {
     subjectId = nextNo('CL', 'C-', 5);
     // Document 3 point 6: the inviting AE is the account's default AE (never assigned by branch).
@@ -358,13 +361,13 @@ export async function requestPortalAccess(f: ClientPortalForm, inviteToken?: str
   ];
   (db.accessRequests ??= []).unshift({
     reference, accountType: f.accountType, subjectId, companyName: f.clientName.trim(), tin: f.tin.trim(), branchCode: f.branchCode, address: f.address1.trim(),
-    contactName: name, email, phone: f.phone.trim(), documents: [...f.documents], submittedAt, status: 'Submitted', reviewer: reviewer.name ?? reviewer.role,
+    contactName: name, email, phone: f.phone.trim(), documents: [...f.documents], supplier, submittedAt, status: 'Submitted', reviewer: reviewer.name ?? reviewer.role,
     approvalToken: token, approvalExpiresAt: addDays(submittedAt, num('portal.access_link_days', 7)), reviewerUserId: aeTokens[0]?.userId, approvalTokens: vendor ? undefined : aeTokens, notices,
   });
   if (invite) { invite.usedAt = submittedAt; invite.reference = reference; }
   audit(vendor ? 'vendor.portal_registered' : 'client.portal_registered', vendor ? 'vendor' : 'client', subjectId, { reference, companyName: f.clientName.trim(), tin: f.tin.trim(), documents: f.documents, notices: notices.map((n) => `${n.audience}: ${n.to}`), invitedBy: invite?.aeUserId });
   persist();
-  return { reference, accountType: f.accountType, subjectId, email, submittedAt, reviewer, companyName: f.clientName.trim(), tin: f.tin.trim(), branchCode: f.branchCode, contactName: name, phone: f.phone.trim(), documents: [...f.documents],
+  return { reference, accountType: f.accountType, subjectId, email, submittedAt, reviewer, companyName: f.clientName.trim(), tin: f.tin.trim(), branchCode: f.branchCode, contactName: name, phone: f.phone.trim(), documents: [...f.documents], supplier,
     status: 'Submitted' as const, statusLabel: statusLabelOf('Submitted', f.accountType), notices: notices.map(({ link: _l, ...n }) => n) };
 }
 
@@ -404,7 +407,7 @@ export async function checkApprovalLink(token: string) {
   const r = liveApproval(token);
   return {
     reference: r.reference, accountType: r.accountType, companyName: r.companyName, tin: r.tin, branchCode: r.branchCode, address: r.address, contactName: r.contactName, email: r.email, phone: r.phone,
-    documents: r.documents, submittedAt: r.submittedAt, status: r.status, statusLabel: statusLabelOf(r.status, r.accountType), reviewer: r.reviewer,
+    documents: r.documents, supplier: r.supplier, submittedAt: r.submittedAt, status: r.status, statusLabel: statusLabelOf(r.status, r.accountType), reviewer: r.reviewer,
     companyCode: r.accountType === 'client' ? r.subjectId : undefined, billingName: r.billingName ?? r.companyName, expiresAt: r.approvalExpiresAt,
     expired: r.status === 'Submitted' && !!r.approvalExpiresAt && Date.parse(r.approvalExpiresAt) < Date.now(),
     decidedAt: r.decidedAt, decidedBy: r.decidedBy, decisionReason: r.decisionReason,

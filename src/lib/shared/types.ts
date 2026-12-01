@@ -298,6 +298,8 @@ export interface Vendor {
   // SUP-06 master-data detail (DBL-PRC-001/002/009/011)
   contactPerson?: string; phone?: string; vatStatus?: 'VAT-registered' | 'Non-VAT'; bankName?: string; bankAccount?: string; paymentMethod?: 'Check' | 'Bank transfer' | 'Cash';
   category?: string; entityCodes?: string[]; portalAccess?: boolean; portalUserId?: string; statusReason?: string;
+  /** Client decision Q17: the name printed on Delbros checks (check preparation); defaults to the company name. */
+  payeeName?: string;
 }
 export interface PoLine { partCode: string; description: string; qty: number; unitPrice: number; qtyReceived: number }
 export interface PurchaseRequest {

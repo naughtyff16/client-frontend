@@ -104,6 +104,9 @@ function ewaDelivery(e: Ewa, c: Client, resend = false): EwaDelivery[] {
   staffOf('DYM').filter((x) => x.branchCode === e.branchCode).forEach((x) => add('Delbros', `${x.name} — Deputy Yard Manager, ${e.branchCode}`, x.email));
   staffOf('REGIONAL_MANAGER').forEach((x) => add('Delbros', `${x.name} — Regional Manager`, x.email));
   staffOf('SALES_DIRECTOR').forEach((x) => add('Delbros', `${x.name} — Sales Director`, x.email));
+  // Client decision Q14 (01-Dec-2026): every EWA goes to all of the Delbros team named — also Accounting and the Operations Manager.
+  staffOf('ACCOUNTING').forEach((x) => add('Delbros', `${x.name} — Accounting`, x.email));
+  staffOf('OPS_MANAGER').forEach((x) => add('Delbros', `${x.name} — Operations Manager`, x.email));
   // Designer fix list P05 (recheck): the configured mailboxes on the active "EWA created" notification rule (N08) get the email too.
   db.notificationRules.filter((r) => r.active && r.eventType === 'ewa.created').flatMap((r) => r.namedRecipients).forEach((m) => add('Delbros', 'Configured mailbox', m));
   return out;
@@ -133,8 +136,13 @@ function rescueNotified(r: RescueRequest, c: Client): EwaDelivery[] {
   const at = nowIso(); const out: EwaDelivery[] = [];
   // One send per address; an SMS is per person (one person with two roles gets one SMS).
   const who = (s: string) => s.split(' — ')[0];
+  // Client decision Q14: a person told in two roles (the demo Operations Manager is also the dispatcher) gets one send naming both roles.
   const add = (audience: EwaDelivery['audience'], recipient: string, to: string | undefined, channel: EwaDelivery['channel'] = 'Email') => {
-    if (to && !out.some((d) => d.channel === channel && (channel === 'SMS' ? who(d.recipient) === who(recipient) : d.to === to))) out.push({ at, channel, audience, recipient, to, status: 'Queued' });
+    if (!to) return;
+    const same = out.find((d) => d.channel === channel && (channel === 'SMS' ? who(d.recipient) === who(recipient) : d.to === to));
+    if (!same) { out.push({ at, channel, audience, recipient, to, status: 'Queued' }); return; }
+    const role = recipient.split(' — ')[1];
+    if (role && !same.recipient.includes(role.replace(' (urgent SMS)', ''))) same.recipient = same.recipient.replace(/( \(urgent SMS\))?$/, `, ${role.replace(' (urgent SMS)', '')}$1`);
   };
   const internal = (role: string) => db.users.filter((x) => x.realm === 'INTERNAL' && x.status === 'Active' && x.roles.includes(role as RoleCode));
   for (const d of internal('RESCUE_COORDINATOR')) { add('Delbros', `${d.name} — dispatcher`, d.email); if (r.urgent) add('Delbros', `${d.name} — dispatcher`, d.mobile, 'SMS'); }
@@ -147,6 +155,10 @@ function rescueNotified(r: RescueRequest, c: Client): EwaDelivery[] {
   const acctg = internal('ACCOUNTING');
   for (const x of dym) add('Delbros', `${x.name} — Deputy Yard Manager, ${r.branchCode}`, x.email);
   for (const x of acctg) add('Delbros', `${x.name} — Accounting`, x.email);
+  // Client decision Q14 (01-Dec-2026): every rescue goes to all of the Delbros team named — also the Regional Manager, Sales Director and Operations Manager.
+  for (const x of internal('REGIONAL_MANAGER')) add('Delbros', `${x.name} — Regional Manager`, x.email);
+  for (const x of internal('SALES_DIRECTOR')) add('Delbros', `${x.name} — Sales Director`, x.email);
+  for (const x of internal('OPS_MANAGER')) add('Delbros', `${x.name} — Operations Manager`, x.email);
   if (r.urgent) {
     const sms = [...(ae ? [[ae, 'Account Executive'] as const] : []), ...dym.map((x) => [x, 'Deputy Yard Manager'] as const), ...internal('BRANCH_GENERALIST').filter((x) => x.branchCode === r.branchCode).map((x) => [x, 'Branch Generalist'] as const),
       ...internal('OPS_MANAGER').map((x) => [x, 'Operations Manager'] as const), ...internal('CNC_OFFICER').map((x) => [x, 'Credit & Collection'] as const), ...acctg.map((x) => [x, 'Accounting'] as const)];

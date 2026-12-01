@@ -616,12 +616,12 @@ function buildSeedAt(): Db {
     rule('N05', 'contract.expiring', 'Contract expiry 3/2/1 months', ['SALES_DIRECTOR'], 'DBL-CLT-011', { includeAe: true, channels: ['Email', 'In-App'] }),
     rule('N06', 'contract.activated', 'Contract activation / expiration', ['SALES_DIRECTOR', 'CNC_OFFICER'], 'DBL-NOT-004', { includeAe: true, includeClient: true, channels: ['Email'] }),
     rule('N07', 'cashbond.withdrawal', 'Cash bond withdrawal', ['SALES_DIRECTOR', 'CNC_OFFICER', 'ACCOUNTING', 'FINANCE_MANAGER'], 'DBL-NOT-004', { channels: ['Email', 'In-App'] }),
-    rule('N08', 'ewa.created', 'EWA created — full details', ['BRANCH_GENERALIST', 'DYM', 'REGIONAL_MANAGER', 'SALES_DIRECTOR'], 'DBL-GAT-002, DBL-NOT-006', { includeAe: true, includeClient: true, namedRecipients: ['ops-mailbox@demo.delbros.local'] }),
+    rule('N08', 'ewa.created', 'EWA created — full details', ['BRANCH_GENERALIST', 'DYM', 'REGIONAL_MANAGER', 'SALES_DIRECTOR', 'ACCOUNTING', 'OPS_MANAGER'], 'DBL-GAT-002, DBL-NOT-006; client decision Q14', { includeAe: true, includeClient: true, namedRecipients: ['ops-mailbox@demo.delbros.local'] }),
     rule('N09', 'gate.out.completed', 'Chassis out', ['BRANCH_GENERALIST'], 'DBL-NOT-003', { includeAe: true, includeClient: true }),
     rule('N10', 'gate.in.completed', 'Chassis in', ['BRANCH_GENERALIST'], 'DBL-NOT-003', { includeAe: true, includeClient: true }),
     rule('N11', 'gate.in.unroadworthy', 'Unroadworthy return → JO approval chain', ['BRANCH_GENERALIST', 'DYM'], 'DBL-RM-008', { channels: ['Email', 'In-App'] }),
     rule('N12', 'late_encoding.cm_required', 'Late encoding > 7 days — CM approval', ['DYM', 'TREASURY'], 'DBL-GAT-009, DBL-NOT-005', { escalationHours: 48, channels: ['Email', 'In-App'] }),
-    rule('N13', 'rescue.requested', 'Rescue requested (urgent = repeat SMS until ack)', ['SALES_DIRECTOR', 'DYM', 'BRANCH_GENERALIST', 'OPS_MANAGER', 'CNC_OFFICER', 'ACCOUNTING'], 'DBL-RES-005, DBL-NOT-003', { mode: 'Repeat until ack', repeatMinutes: 15 }),
+    rule('N13', 'rescue.requested', 'Rescue requested (urgent = repeat SMS until ack)', ['SALES_DIRECTOR', 'REGIONAL_MANAGER', 'DYM', 'BRANCH_GENERALIST', 'OPS_MANAGER', 'CNC_OFFICER', 'ACCOUNTING'], 'DBL-RES-005, DBL-NOT-003; client decision Q14', { mode: 'Repeat until ack', repeatMinutes: 15 }),
     rule('N14', 'rescue.completed', 'Rescue completed — full detail', ['OPS_MANAGER', 'CNC_OFFICER', 'ACCOUNTING'], 'DBL-NOT-006', { includeClient: true, channels: ['Email'] }),
     rule('N15', 'jo.created', 'Job order created (DYM escalation if major)', ['BRANCH_GENERALIST', 'DYM'], 'DBL-RM-008', { channels: ['Email', 'In-App'] }),
     rule('N16', 'jo.spot_repair', 'Spot repair (urgent)', ['BRANCH_GENERALIST', 'DYM'], 'DBL-NOT-003', { mode: 'Repeat until ack', repeatMinutes: 15, channels: ['SMS', 'In-App'] }),
@@ -659,11 +659,13 @@ function buildSeedAt(): Db {
   const clientNotice = (at: string, event: string, subject: string) => (['In-app', 'Email'] as const)
     .map((channel) => ({ at, event, subject, channel, audience: 'Client' as const, recipient: 'Maria Santos', to: 'client@abclogistics.ph', status: 'Sent' as const }));
   const rescueNotes = (at: string, urgent: boolean, branch = 'MNL'): EwaDelivery[] => ([
-    ['Delbros', 'Paolo Reyes — dispatcher', 'opsmgr@demo.delbros.local', 'Email'], ...(urgent ? [['Delbros', 'Paolo Reyes — dispatcher', '+63 917 000 0000', 'SMS']] : []),
+    ['Delbros', 'Paolo Reyes — dispatcher, Operations Manager', 'opsmgr@demo.delbros.local', 'Email'], ...(urgent ? [['Delbros', 'Paolo Reyes — dispatcher, Operations Manager', '+63 917 000 0000', 'SMS']] : []),
     ['Delbros', 'Grace Lim — Credit & Collection (eligibility check)', 'cnc.off1@demo.delbros.local', 'Email'], ...(branch === 'MNL' ? [['Delbros', 'Rocky Santos — Branch Generalist, MNL', 'bg.mnl@demo.delbros.local', 'Email']] as const : []),
     ['Delbros', 'Jasmine Reyes — Account Executive', 'ae.jreyes@demo.delbros.local', 'Email'],
     // Designer fix list P08 (RES-005): the Deputy Yard Manager and Accounting are told too; urgent requests also go by SMS to the RES-005 group.
     ...(branch === 'MNL' ? [['Delbros', 'Carlos Mendoza — Deputy Yard Manager, MNL', 'dym.mnl@demo.delbros.local', 'Email']] : []), ['Delbros', 'Joy Bautista — Accounting', 'acctg@demo.delbros.local', 'Email'],
+    // Client decision Q14 (01-Dec-2026): also the Regional Manager and Sales Director (the Operations Manager is the dispatcher above).
+    ['Delbros', 'Liza Gomez — Regional Manager', 'rm.ncr@demo.delbros.local', 'Email'], ['Delbros', 'Mark Tan — Sales Director', 'salesdir@demo.delbros.local', 'Email'],
     ...(urgent ? [['Delbros', 'Jasmine Reyes — Account Executive (urgent SMS)', '+63 917 000 0101', 'SMS'], ...(branch === 'MNL' ? [['Delbros', 'Carlos Mendoza — Deputy Yard Manager (urgent SMS)', '+63 917 000 0102', 'SMS'], ['Delbros', 'Rocky Santos — Branch Generalist (urgent SMS)', '+63 917 000 0103', 'SMS']] : []),
       ['Delbros', 'Grace Lim — Credit & Collection (urgent SMS)', '+63 917 000 0104', 'SMS'], ['Delbros', 'Joy Bautista — Accounting (urgent SMS)', '+63 917 000 0105', 'SMS']] : []),
     ['Client', 'Maria Santos (confirmation)', 'client@abclogistics.ph', 'Email'],
@@ -757,6 +759,8 @@ function buildSeedAt(): Db {
         // and the configured mailbox on rule N08.
         delivery: ([['Client', 'Maria Santos', 'client@abclogistics.ph'], ['Client', 'ABC Logistics Inc. (company email)', 'accounts@example.ph'], ['Delbros', 'Rocky Santos — Branch Generalist, MNL', 'bg.mnl@demo.delbros.local'], ['Delbros', 'Jasmine Reyes — Account Executive', 'ae.jreyes@demo.delbros.local'],
           ['Delbros', 'Carlos Mendoza — Deputy Yard Manager, MNL', 'dym.mnl@demo.delbros.local'], ['Delbros', 'Liza Gomez — Regional Manager', 'rm.ncr@demo.delbros.local'], ['Delbros', 'Mark Tan — Sales Director', 'salesdir@demo.delbros.local'],
+          // Client decision Q14: Accounting and the Operations Manager too.
+          ['Delbros', 'Joy Bautista — Accounting', 'acctg@demo.delbros.local'], ['Delbros', 'Paolo Reyes — Operations Manager', 'opsmgr@demo.delbros.local'],
           ['Delbros', 'Configured mailbox', 'ops-mailbox@demo.delbros.local']] as const)
           .map(([audience, recipient, to]) => ({ at: addHours(now(), -3), channel: 'Email' as const, audience, recipient, to, status: 'Sent' as const })) },
       // Timeline 2 review: EU-000770 expired before the driver arrived; the client asked for an extension, the manager approved it, and it now waits for

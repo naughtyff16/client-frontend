@@ -81,6 +81,14 @@ export const REGISTRATION_FIELD_OWNERS: { field: string; owner: 'Applicant' | 'S
   { field: 'AE assigned', owner: 'System', when: 'The branch’s Account Executive; changed by Sales if needed' },
 ];
 
+/**
+ * Client decision Q17 (01-Dec-2026): supplier registration is in this release because its details are needed for check preparation.
+ * The types follow the supplier types of the Delbros payables tracker ("DBL Suppliers Payables", Dropdown sheet), without the internal
+ * ones (reimbursements, statutory, corporate card, revolving funds, BIR).
+ */
+export const SUPPLIER_TYPES = ['Consultancy / Retainers', 'Chassis Management', 'Freight / Equipment Rental', 'Chassis Parts / Consumables', 'Yard Renovation and Maintenance',
+  'Security Services', 'Utilities / Office Supplies', 'Maintenance & Rentals (Apartment / Vehicles / Office Equipment)', 'Truckers / Haulers', 'Other'] as const;
+export const VAT_STATUSES = ['VAT-registered', 'Non-VAT'] as const;
 /** Portal access request (client or vendor). Password minimum length follows System settings; the extras follow portal.registration_extras. */
 export const portalAccessSchema = (minLen = 10, extras: RegistrationExtras = ALL_REGISTRATION_EXTRAS) => z.object({
   accountType: z.enum(['client', 'vendor']),
@@ -98,7 +106,16 @@ export const portalAccessSchema = (minLen = 10, extras: RegistrationExtras = ALL
   password: z.string(),
   confirm: z.string(),
   consent: extras.consent ? z.literal(true, { errorMap: () => ({ message: 'Consent is required under the Data Privacy Act' }) }) : z.boolean().optional(),
+  // Client decision Q17: what Accounts Payable needs to prepare a supplier's checks (required on vendor requests only).
+  payeeName: z.string().trim().max(150).optional(),
+  vatStatus: z.enum(VAT_STATUSES).optional(),
+  supplierType: z.string().trim().optional(),
 }).superRefine((v, ctx) => {
+  if (v.accountType === 'vendor') {
+    if (!v.payeeName) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['payeeName'], message: 'Payee name is required' });
+    if (!v.vatStatus) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['vatStatus'], message: 'VAT registration is required' });
+    if (!(SUPPLIER_TYPES as readonly string[]).includes(v.supplierType ?? '')) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['supplierType'], message: 'Supplier type is required' });
+  }
   const failed = passwordChecks(v.password, minLen, v.email).find((c) => !c.ok);
   if (failed) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['password'], message: `Password needs: ${failed.label.toLowerCase()}` });
   if (v.password !== v.confirm) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['confirm'], message: "Passwords don't match" });

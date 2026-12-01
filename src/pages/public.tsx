@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Building2, CheckCircle2, Circle, Clock, FileText, KeyRound, MailCheck, ShieldCheck, Truck } from 'lucide-react';
 import { api, ApiError, type PortalContact, type PortalRealm } from '../lib/api-client';
-import { ACCESS_DOC_ACCEPT, ACCESS_DOC_MAX_MB, formatDateTime, passwordOk, portalAccessSchema, type ClientPortalForm } from '../lib/shared';
+import { ACCESS_DOC_ACCEPT, ACCESS_DOC_MAX_MB, SUPPLIER_TYPES, VAT_STATUSES, formatDateTime, passwordOk, portalAccessSchema, type ClientPortalForm } from '../lib/shared';
 import { Badge, Banner, Button, Card, ChangeLogLauncher, Checkbox, FormGrid, Input, PasswordInput, Select, Stack, cn } from '../lib/ui';
 import logo from '../assets/delbros-logo.png';
 import { clearSignOutReason, previewSessionExpired, readSignOutReason, usePortalAuth } from '../auth';
@@ -423,6 +423,7 @@ function RegisterForm({ invite }: { invite?: Invite & { token: string } }) {
                 ['Account type', isVendor ? 'Vendor / supplier' : 'Client company'], ['Company', done.companyName], ['TIN', done.tin || 'Not given (collected at accreditation)'], ['Contact person', done.contactName],
                 ['Email (sign-in ID)', done.email], ['Phone', done.phone], ['Branch', branchName(done.branchCode)],
                 ...(isVendor ? [] : [['Company code', `${done.subjectId} — confirmed when approved`] as const]),
+                ...(done.supplier ? [['Checks payable to', done.supplier.payeeName], ['VAT registration', done.supplier.vatStatus], ['Supplier type', done.supplier.supplierType]] as const : []),
               ] as const).map(([k, val]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="font-medium text-ink">{val}</dd></div>)}
               <dt className="text-muted">Supporting documents</dt>
               <dd>{done.documents.length ? <ul className="space-y-0.5">{done.documents.map((d) => <li key={d} className="flex items-center gap-1.5 text-ink"><FileText className="size-3.5 text-muted" aria-hidden />{d}</li>)}</ul> : <span className="text-muted">None (collected at accreditation)</span>}</dd>
@@ -494,6 +495,13 @@ function RegisterForm({ invite }: { invite?: Invite & { token: string } }) {
                 <Input label={extras.tin ? 'TIN' : 'TIN (optional)'} required={extras.tin} error={e.tin?.message} {...f.register('tin')} placeholder="000-000-000-000" inputMode="numeric" hint={`BIR Tax Identification Number. One TIN = one company.${extras.tin ? '' : ' Collected at accreditation if left blank.'}`} />
                 <Select label={vendor ? 'Branch you will serve' : 'Nearest branch'} required placeholder="Select" options={branches} error={e.branchCode?.message} {...f.register('branchCode')} />
                 <Input label="Business address" required error={e.address1?.message} {...f.register('address1')} wrapperClassName="md:col-span-2" placeholder="e.g. 123 Roxas Blvd, Pasay City" />
+                {/* Client decision Q17: supplier registration collects what Delbros Accounts Payable needs to prepare checks. */}
+                {vendor && <>
+                  <Input label="Payee name on checks" required error={e.payeeName?.message} {...f.register('payeeName')} wrapperClassName="md:col-span-2" placeholder="e.g. Tire Pro Supply Inc."
+                    hint="Exactly as it should be printed on Delbros checks — usually your registered business name." />
+                  <Select label="VAT registration" required placeholder="Select" options={VAT_STATUSES.map((v) => ({ value: v, label: v }))} error={e.vatStatus?.message} {...f.register('vatStatus')} />
+                  <Select label="Supplier type" required placeholder="Select" options={SUPPLIER_TYPES.map((v) => ({ value: v, label: v }))} error={e.supplierType?.message} {...f.register('supplierType')} />
+                </>}
                 <Input label="Contact person — first name" required error={e.firstName?.message} {...f.register('firstName')} placeholder="e.g. Juan" />
                 <Input label="Contact person — last name" required error={e.lastName?.message} {...f.register('lastName')} placeholder="e.g. Dela Cruz" />
                 <Input label="Phone number" required error={e.phone?.message} {...f.register('phone')} placeholder="+63 917 000 0000" />

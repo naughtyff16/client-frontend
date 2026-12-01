@@ -168,6 +168,8 @@ export interface AccessRequest {
   email: string;
   phone: string;
   documents: string[];
+  /** Client decision Q17: supplier details needed for check preparation (vendor requests only). */
+  supplier?: { payeeName: string; vatStatus: "VAT-registered" | "Non-VAT"; supplierType: string };
   submittedAt: string;
   status: "Submitted" | "Approved" | "Rejected";
   reviewer: string;
@@ -194,7 +196,7 @@ export interface AccessNotice {
 }
 
 const KEY = "delbros.mockdb.v4";
-export const DB_VERSION = 28; // 2026-11-27: Delbros answers to the Client Decisions — settings Q08 / Q09 / Q10 decided. Was 27 (2026-11-26, recheck of the six priority points): the EU-000781 email log lists every GAT-002 recipient. Was 26: Designer Fix List — P22 notices, Manila-day seed dates, RES-005 rescue notices. Was 25 (2026-11-25): checklist recheck against the BRD — DWLCI invoice numbers, contract billing cycles follow the client. Was 24: Client Portal Document 3 — receipt date entered by staff, staff-entered termination fee, AE registration invitations. Was 23: Client Portal Document 2 — EWA+11-digit codes, second AE, ₱10,000 low-balance notice. Was 22: Client Portal Document 1 — Monday–Sunday weeks, billable days from the day after Gate Out, per-type contract terms, chassis OR/CR copies, low-balance email log; reloads the mock DB once. Was 21 (2026-11-16): Timeline 3 review — every ABC hire day invoiced (earlier weekly invoices, paid), INV-MNL-00001119 on the acknowledgment basis, TU fixtures coherent, Tire Pro partial delivery; reloads the mock DB once
+export const DB_VERSION = 29; // 2026-12-01: second round of Delbros answers — Q14 EWA / rescue recipients (rules N08 / N13 and the seeded email logs), C07 / C08 / C09 settings decided. Was 28 (2026-11-27): Delbros answers to the Client Decisions — settings Q08 / Q09 / Q10 decided. Was 27 (2026-11-26, recheck of the six priority points): the EU-000781 email log lists every GAT-002 recipient. Was 26: Designer Fix List — P22 notices, Manila-day seed dates, RES-005 rescue notices. Was 25 (2026-11-25): checklist recheck against the BRD — DWLCI invoice numbers, contract billing cycles follow the client. Was 24: Client Portal Document 3 — receipt date entered by staff, staff-entered termination fee, AE registration invitations. Was 23: Client Portal Document 2 — EWA+11-digit codes, second AE, ₱10,000 low-balance notice. Was 22: Client Portal Document 1 — Monday–Sunday weeks, billable days from the day after Gate Out, per-type contract terms, chassis OR/CR copies, low-balance email log; reloads the mock DB once. Was 21 (2026-11-16): Timeline 3 review — every ABC hire day invoiced (earlier weekly invoices, paid), INV-MNL-00001119 on the acknowledgment basis, TU fixtures coherent, Tire Pro partial delivery; reloads the mock DB once
 // v20 (2026-11-12): Timeline 2 review — invoices from actual hire lines, gate passes in date order, EU-000765 / RSC-000040 audit, pending extension, rescue notices, bond outcomes; reloads the mock DB once
 // v19 (2026-11-11): portal Contracts review — entitlement for every type, rate history, ABC expired / terminated contracts, branches covered = enabled branches
 // v18 (same day): 2026-11-11: portal Invoices / E-wallet / top-up review — missing weekly lease invoice, CM-000010 applied, INV-MNL-00001118 tied to its Gate In, e-wallet reversal pair, a rejected top-up, Metro Container portal user with a refundable bond; reloads the mock DB once

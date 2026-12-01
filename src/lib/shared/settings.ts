@@ -14,7 +14,7 @@ export interface SettingDef {
 
 export const DEFAULT_SETTINGS: SettingDef[] = [
   { key: 'cnc.hold_threshold_days', label: 'Auto-hold ageing threshold (days)', group: 'Credit & Collection', type: 'number', value: 30, rule: 'BR-02' },
-  { key: 'cnc.hold_age_basis', label: 'Ageing measured from', group: 'Credit & Collection', type: 'text', value: 'acknowledgment', rule: 'DBL-CNC-005 (Q-CNC-03)', pending: true },
+  { key: 'cnc.hold_age_basis', label: 'Ageing measured from', group: 'Credit & Collection', type: 'text', value: 'acknowledgment', rule: 'DBL-CNC-005; Delbros decision C08 (01-Dec-2026): from the receipt date staff enter', pending: false },
   { key: 'cnc.tier1_max', label: 'Hold-lift Tier 1 max (Officer 1)', group: 'Credit & Collection', type: 'money', value: 100000, rule: 'BR-03' },
   { key: 'cnc.tier2_max', label: 'Hold-lift Tier 2 max (Officer 1 + Finance Mgr)', group: 'Credit & Collection', type: 'money', value: 500000, rule: 'BR-03' },
   { key: 'cnc.tier3_min', label: 'Hold-lift Tier 3 min (Officers 1, 2, 3)', group: 'Credit & Collection', type: 'money', value: 1000000, rule: 'BR-03' },
@@ -56,7 +56,7 @@ export const DEFAULT_SETTINGS: SettingDef[] = [
   { key: 'clt.cash_bond_default', label: 'Default cash bond', group: 'Client & Contract', type: 'money', value: 20000, rule: 'BR-14' },
   { key: 'clt.rate_variance_tolerance_pct', label: 'Contract rate variance vs template needing approval (%)', group: 'Client & Contract', type: 'number', value: 10, rule: 'DBL-ALO-001 / SCR-08 (proposed)', pending: true },
   { key: 'clt.renewal_amber_days', label: 'Contract “expiring soon” flag (days before expiry)', group: 'Client & Contract', type: 'number', value: 90, rule: 'DBL-CLT-011 (3/2/1-month notices)' },
-  { key: 'clt.pretermination_cap_days', label: 'Pre-termination fee — days of rent charged at most (inside the lock-in)', group: 'Client & Contract', type: 'number', value: 30, rule: 'BR-15 (Q-CLT-PTF)', pending: true },
+  { key: 'clt.pretermination_cap_days', label: 'Pre-termination fee — days of rent charged at most (inside the lock-in)', group: 'Client & Contract', type: 'number', value: 30, rule: 'BR-15; Delbros decision C07 (01-Dec-2026): staff type the fee — not used for any amount', pending: false },
   { key: 'sal.target_new_accreditations', label: 'Monthly target per AE — new accreditations', group: 'Sales targets', type: 'number', value: 2, rule: 'DBL-CLT-015 (proposed)', pending: true },
   { key: 'sal.target_combined_calls', label: 'Monthly target per AE — combined calls (calls + visits)', group: 'Sales targets', type: 'number', value: 40, rule: 'DBL-CLT-015 (proposed)', pending: true },
   { key: 'sal.target_weekly_visits', label: 'Weekly target per AE — client visits', group: 'Sales targets', type: 'number', value: 3, rule: 'DBL-CLT-015 (proposed)', pending: true },
@@ -97,10 +97,10 @@ export const DEFAULT_SETTINGS: SettingDef[] = [
   { key: 'portal.dpo_email', label: 'Data Protection Officer email (privacy notice)', group: 'Portal', type: 'text', value: 'dpo@demo.delbros.local', rule: 'RA 10173 (Q-PTL-02)', pending: true },
   // Timeline 2 review (2026-11-12): proposed defaults — each one is a decision for Delbros, switchable without a release.
   { key: 'portal.registration_extras', label: 'Portal access request — extra fields required at request stage', group: 'Portal', type: 'text', value: 'tin,documents,consent', rule: 'DBL-CLT-019 (Q-PTL-03; Delbros decision Q09 / X01, 26-Nov-2026: agreed)', pending: false },
-  { key: 'portal.registration_mode', label: 'Client portal registration — who starts it', group: 'Portal', type: 'text', value: 'open', rule: 'Client Portal Document 3 point 6; Delbros decision Q08 (26-Nov-2026): both can register', pending: false },
+  { key: 'portal.registration_mode', label: 'Client portal registration — who starts it', group: 'Portal', type: 'text', value: 'open', rule: 'Client Portal Document 3 point 6; Delbros decisions Q08 (26-Nov-2026) and C09 (01-Dec-2026): the client registers and the AE approves, or the AE registers for the client', pending: false },
   { key: 'portal.access_link_days', label: 'AE one-click approval link validity (days)', group: 'Portal', type: 'number', value: 7, rule: 'DBL-CLT-019 (Q-PTL-04)', pending: true },
   // Timeline 3 review: the BRD acknowledgment basis is the provisional rule for NEW invoices; invoices already issued keep their recorded due date (Legacy).
-  { key: 'fin.credit_term_basis', label: 'Credit term (30 days) counted from — new invoices', group: 'Finance', type: 'text', value: 'acknowledgment', rule: 'DBL-CNC-005 (Q-CNC-03)', pending: true },
+  { key: 'fin.credit_term_basis', label: 'Credit term (30 days) counted from — new invoices', group: 'Finance', type: 'text', value: 'acknowledgment', rule: 'DBL-CNC-005; Delbros decisions Q07 / C08 (01-Dec-2026): client receipt of the SOA, date entered by staff', pending: false },
   { key: 'fin.weekly_cycle_start', label: 'Weekly billing week starts on', group: 'Finance', type: 'text', value: 'Monday', rule: 'Client Portal Document 1 §1.9 (Monday–Sunday)' },
   { key: 'res.funded_wallet_rule', label: 'Rescue request — e-wallet needed (“funded e-wallet”, BR-01)', group: 'Rescue', type: 'text', value: 'none', rule: 'UC-05 / DBL-CLT-005 (Q-EWL-02)', pending: true }, // Timeline 3: no wallet-only block until Finance approves a rule — warnings only
   { key: 'alo.idle_days_threshold', label: 'Idle unit flag after (days)', group: 'Allocation', type: 'number', value: 30, rule: 'DCIR (TBD)', pending: true },
@@ -121,7 +121,7 @@ const H = { unit: 'hours', integer: true } as const;
 export const SETTING_META: Record<string, Partial<SettingDef>> = {
   'cnc.hold_threshold_days': { ...D, min: 1, max: 365, sensitive: true, help: 'A client goes On Hold automatically when any balance is older than this many days. Hold status is re-evaluated whenever balances change, so lowering the value can put clients on hold immediately.' },
   'cnc.hold_age_basis': { decision: 'Q-CNC-03', options: [{ value: 'acknowledgment', label: 'Client acknowledgment of receipt (DBL-CNC-005)' }, { value: 'invoice_date', label: 'Invoice date' }, { value: 'due_date', label: 'Due date' }],
-    help: 'DBL-CNC-005 measures the 30-day window from the client’s acknowledgment of receipt, so the default is acknowledgment. The SOA/invoice needs an acknowledgment-date field to support it. Still to be confirmed by Delbros.' },
+    help: 'DBL-CNC-005 measures the 30-day window from the client’s receipt of the SOA. Confirmed by Delbros (Clarification point 1, decision C08): On Hold ageing uses the same receipt date that staff enter.' },
   'cnc.tier1_max': { min: 1, sensitive: true }, 'cnc.tier2_max': { min: 1, sensitive: true }, 'cnc.tier3_min': { min: 1, sensitive: true },
   'cnc.gap_policy': { decision: 'Q-CNC-02', sensitive: true, options: [{ value: 'use_tier3', label: 'Route to Tier 3 (Officers 1, 2, 3)' }, { value: 'use_tier2', label: 'Route to Tier 2 (Officer 1 + Finance Mgr)' }] },
   'cnc.first_reminder_days': { ...D, min: 1, max: 90 }, 'cnc.second_reminder_days': { ...D, min: 1, max: 120, decision: 'Q-CNC-04' }, 'cnc.demand_letter_days': { ...D, min: 1, max: 180, decision: 'Q-CNC-04' },
@@ -149,7 +149,7 @@ export const SETTING_META: Record<string, Partial<SettingDef>> = {
   'auth.portal_second_factor': { decision: 'Q-SEC-03', sensitive: true, options: [{ value: 'email_otp', label: 'Email one-time code (6 digits, 5 minutes)' }, { value: 'off', label: 'Off — password only' }],
     help: 'Whether client and vendor portal users must enter a one-time code after their password. Proposed default: email code. An authenticator app can be added later if Delbros prefers it.' },
   'auth.reset_link_minutes': { unit: 'minutes', integer: true, min: 10, max: 1440, decision: 'Q-SEC-01', sensitive: true },
-  'clt.pretermination_cap_days': { unit: 'days', integer: true, min: 0, max: 365, decision: 'Q-CLT-PTF', help: 'BR-15 names a pre-termination fee inside the lock-in but not its amount. Proposed: the daily rates of the units on hire for the lock-in days left, capped at this many days.' },
+  'clt.pretermination_cap_days': { unit: 'days', integer: true, min: 0, max: 365, decision: 'Q-CLT-PTF', help: 'Not used for any amount. Delbros decision C07: staff type the pre-termination fee by hand when the termination is raised, with the two-case guidance; no formula or cap applies.' },
   'portal.client_support_phone': { decision: 'Q-PTL-01' }, 'portal.client_support_email': { decision: 'Q-PTL-01' },
   'portal.vendor_support_phone': { decision: 'Q-PTL-01' }, 'portal.vendor_support_email': { decision: 'Q-PTL-01' }, 'portal.dpo_email': { decision: 'Q-PTL-02' },
   'portal.registration_extras': { decision: 'Q-PTL-03', options: [
@@ -157,10 +157,10 @@ export const SETTING_META: Record<string, Partial<SettingDef>> = {
     { value: 'consent', label: 'Consent only — TIN and documents at accreditation' }],
     help: 'The Designer Brief lists 8 fields for the external request form. TIN, supporting documents and the Data Privacy consent are extras: switch off any the client does not want at request stage (they are then collected during accreditation). A value typed in an optional field is still format-checked.' },
   'portal.registration_mode': { decision: 'Document 3 point 6', options: [{ value: 'open', label: 'Self-registration and AE invitations' }, { value: 'ae_invite', label: 'AE invitation only — the AE handling the account starts it' }],
-    help: 'Client Portal Document 3 point 6 (client proposal, “Maybe”): the Account Executive handling the account sends the registration invitation, so that AE is the default AE — never assigned by branch. Invitations work in both modes; “AE invitation only” turns off self-registration for client companies (vendors are not affected). Kept on “open” until the proposal is confirmed.' },
+    help: 'Delbros decision C09: the client registers and an Account Executive approves; an AE can also register a client who is not comfortable doing it (the invitation), and that AE stays the client’s AE — never assigned by branch. Keep “open”. “AE invitation only” turns off self-registration for client companies (vendors are not affected).' },
   'portal.access_link_days': { ...D, min: 1, max: 30, decision: 'Q-PTL-04', help: 'How long the one-click approval link emailed to the Account Executive stays valid. The link can be used once.' },
   'fin.credit_term_basis': { decision: 'Q-CNC-03', options: [{ value: 'acknowledgment', label: 'Receipt / acknowledgment of the billing — date entered by staff (Client Portal Document 3)' }, { value: 'invoice_date', label: 'Invoice date' }],
-    help: 'Client Portal Document 3 points 1–2: the 30-day term starts from the receipt / acknowledgment of the billing, using the date entered by Delbros staff (e.g. the date on the signed copy). Sending the SOA and clicks in the client portal no longer start the term. On Hold ageing counts days past that same due date. Invoices already issued keep their recorded due date (Legacy). Still to confirm: the evidence of receipt, which staff roles enter or correct the date, and that On Hold ageing uses the same start.' },
+    help: 'Client Portal Document 3 points 1–2: the 30-day term starts from the receipt / acknowledgment of the billing, using the date entered by Delbros staff (e.g. the date on the signed copy). Sending the SOA and clicks in the client portal no longer start the term. On Hold ageing counts days past that same due date. Invoices already issued keep their recorded due date (Legacy). Confirmed by Delbros (Q07 / C08): the date is the client’s receipt of the SOA, entered by staff, and On Hold ageing uses the same start.' },
   'fin.weekly_cycle_start': { decision: 'Q-FIN-07', options: WEEK.map((d, i) => ({ value: d, label: `${d} – ${WEEK[(i + 6) % 7]}` })),
     help: 'Client Portal Document 1 §1.9: weekly billing runs Monday–Sunday (it replaced Friday–Thursday). One week is used for every weekly client and for the billing run. Finance to agree the transition date for invoices already issued.' },
   'res.funded_wallet_rule': { decision: 'Q-EWL-02', options: [

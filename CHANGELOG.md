@@ -4,6 +4,22 @@ Temporary log of the correction and UI/UX work, newest first, so the team can fo
 The same entries open from the sticky “Change log” button (bottom-right) on both sign-in pages while `app-config.json` has `"showChangeLog": true`.
 Source of truth: `src/lib/shared/changelog.ts` — regenerate this file with `node scripts/changelog-md.mjs`.
 
+## 01-Dec-2026
+
+### Client portal — second round of Delbros answers to the Client Decisions `Feature`
+
+**Why:** Delbros returned "Client Portal: Decisions and Confirmations" with 12 more answers (Q04, Q11, Q14, Q16, Q17, C06–C11, C13). Server, hosting and backup points (Q16, C13) are outside this frontend work and are not handled here. Each answer was checked against the portal; where it needed a change, the change is built.
+
+- Q14 — who is told: every EWA and every rescue now emails all of the Delbros team named — Deputy Yard Manager, Regional Manager, Sales Director, Branch Generalist, Accounting and Operations Manager (EWA: Accounting and Operations Manager added; rescue: Regional Manager, Sales Director and Operations Manager added). A person with two roles gets one email naming both ("Paolo Reyes — dispatcher, Operations Manager"). Notification rules N08 / N13 and the seeded email logs (EU-000781, rescues) match. Staff contacts stay visible to the client (Q14 "yes", X08).
+- Q17 — supplier registration stays in this release: the vendor request form now asks for the payee name on checks, VAT registration and supplier type (types from the Delbros payables tracker), all required. They are stored on the supplier record (payment method Check) and shown on the confirmation and on Procurement’s approval link.
+- C08 / Q07 — settings "Credit term counted from" and "Ageing measured from" are decided: the client’s receipt of the SOA, date entered by staff, for both the 30 days and On Hold.
+- C09 — registration: the client registers and an AE approves; an AE can register a client who is not comfortable doing it (invitation). Already built (mode "open"); the "proposal, to confirm" wording is removed.
+- C07 — the pre-termination fee is typed by staff with guidance (already built); the old cap setting is marked as not used.
+- Already built, confirmed by the answers (no change): Q04 fees as on the updated sheet, Q11 DWLCI- invoice numbers, C06 Credit Memo for corrections, C10 truck OR/CR required and EWA + 11 digits, C11 Monday–Sunday weeks, billable days and initial-cost summary.
+- Still open: Q06 / U01 / U11 (blank), Q17 who approves suppliers (Procurement kept), Q11 references per bill type and per-branch series, Q04 Spot Lease dishonored-check fee and payment methods (not on the sheet — the contract’s own values are kept), Q03 cash bond "cannot settle any charges" vs C02, Q12 bank account, Q02 AR number series. Mock DB version 29.
+
+**Result:** decisions.test.ts extended (196 of 197 tests pass; the one failure — fixlist "₱25,025.00 still due" — fails the same way without these changes: the seeded amount depends on the day the tests run).
+
 ## 27-Nov-2026
 
 ### Client portal — Delbros answers to the Client Decisions (26-Nov-2026) `Feature`

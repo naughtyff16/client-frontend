@@ -115,7 +115,9 @@ export function AccessApprovalPage() {
                 <p className="mt-2 text-sm text-muted">Sent to {r.reviewer}. This link works once{r.expiresAt ? ` and expires ${formatDateTime(r.expiresAt)}` : ''}.</p>
               </div>
               <dl className="grid gap-x-4 gap-y-2.5 rounded-2xl bg-surface-alt p-5 text-sm sm:grid-cols-[10rem_1fr]">
-                {([['Company', r.companyName], ['TIN', r.tin || 'Not given'], ['Branch', r.branchCode], ['Address', r.address], ['Contact', `${r.contactName} · ${r.phone}`], ['Email (sign-in ID)', r.email], ['Submitted', formatDateTime(r.submittedAt)]] as const)
+                {([['Company', r.companyName], ['TIN', r.tin || 'Not given'], ['Branch', r.branchCode], ['Address', r.address], ['Contact', `${r.contactName} · ${r.phone}`], ['Email (sign-in ID)', r.email], ['Submitted', formatDateTime(r.submittedAt)],
+                  // Client decision Q17: the supplier details for check preparation.
+                  ...(r.supplier ? [['Checks payable to', r.supplier.payeeName], ['VAT registration', r.supplier.vatStatus], ['Supplier type', r.supplier.supplierType]] as const : [])] as const)
                   .map(([k, val]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="font-medium text-ink">{val}</dd></div>)}
                 <dt className="text-muted">Documents</dt><dd>{r.documents.length ? r.documents.join(', ') : <span className="text-muted">None attached</span>}</dd>
               </dl>
