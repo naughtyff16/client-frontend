@@ -67,6 +67,8 @@ const LEDGER_TYPES: { type: string; sign: "+" | "−" | "±"; when: string }[] =
   { type: "Debit memo", sign: "−", when: "Other charges raised as a debit memo (e.g. Park & Fix, damage)" },
   { type: "Credit memo", sign: "+", when: "Approved correction in your favour, issued as a Credit Memo" },
 ];
+/** Source document type → the words the client reads (Designer Fix List M04). */
+const docLabel = (t: string) => ({ "Debit Memo": "Debit Memo", Repair: "Repair job order", "Job Order": "Repair job order", Reversal: "entry", Invoice: "Invoice" } as Record<string, string>)[t] ?? t;
 /** Ledger category → client-facing type name. Designer fix list P15 / decision C06: an approved correction (reversal) shows as a Credit Memo. */
 const typeName = (t: { type: string; category?: string; amount?: number }) =>
   t.type === "Replenishment" ? "Top-up" : t.type === "Reversal" ? ((t.amount ?? 0) >= 0 ? "Credit memo" : "Debit memo")
@@ -123,9 +125,11 @@ export function PayeeBox({ clientCode, compact }: { clientCode?: string; compact
     <div className={cn("rounded-2xl bg-brand-50 text-sm text-ink-2", compact ? "px-4 py-3" : "p-5")}>
       <p className="mb-2 flex items-center gap-1.5 font-medium text-ink"><Landmark className="size-4" aria-hidden /> Pay to</p>
       <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-        <div><dt className="text-sm text-muted">Bank</dt><dd>{p.bank}{p.branch ? ` · ${p.branch}` : ""}</dd></div>
+        {/* Designer Fix List M05 (02-Dec-2026): no demo bank details on the client screen. Until the approved account is configured
+            (app-config.json releaseContacts.payee / payees, Q12), only the account name and the reference are shown. */}
+        {!p.isDemo && <div><dt className="text-sm text-muted">Bank</dt><dd>{p.bank}{p.branch ? ` · ${p.branch}` : ""}</dd></div>}
         <div><dt className="text-sm text-muted">Account name</dt><dd>{p.accountName}</dd></div>
-        {p.accountNo && (
+        {!p.isDemo && p.accountNo && (
           <div><dt className="text-sm text-muted">Account no.</dt>
             <dd className="flex items-center gap-1 font-mono">{p.accountNo}
               <button type="button" className="relative text-brand-600 transition-colors duration-150 before:absolute before:-inset-2 hover:text-brand-700" aria-label="Copy account number" onClick={() => void copy(p.accountNo, "Account number")}><Copy className="size-3.5" /></button></dd></div>
@@ -137,7 +141,7 @@ export function PayeeBox({ clientCode, compact }: { clientCode?: string; compact
         )}
       </dl>
       <p className="mt-3 text-sm text-muted">Billing entity: {p.entityName} — {p.basis}.</p>
-      {p.isDemo && <p className="mt-1 text-sm text-warning">Demo account details — the approved {p.entityName} account replaces these before release.</p>}
+      {p.isDemo && <p className="mt-1 text-sm text-ink-2">Bank and account number: please ask your Account Executive for the {p.entityName} account to transfer to.</p>}
     </div>
   );
 }
@@ -166,17 +170,19 @@ export function ClientEwalletPage() {
       ? { receiptNo: x.receiptNo, date: x.at, amount: x.amount, purpose: "E-wallet top-up", method: topup?.method ?? (direct ? w?.paymentMethod : undefined), reference: topup?.paymentRef ?? (direct ? w?.bankRef : undefined) } : null;
     return {
       id: x.id, fund: "E-wallet", at: x.at, type, sign: x.amount > 0 ? "in" : x.amount < 0 ? "out" : "none", amount: x.amount, balanceAfter: x.balanceAfter,
-      search: `${x.id} ${type} ${x.referenceType} ${x.referenceId ?? ""} ${x.receiptNo ?? ""} ${x.reason ?? ""}`,
+      search: `${type} ${docLabel(x.referenceType)} ${x.referenceId ?? ""} ${x.debitMemoNo ?? ""} ${x.creditMemoNo ?? ""} ${x.correctedByMemoNo ?? ""} ${x.corrects?.referenceId ?? ""} ${x.receiptNo ?? ""} ${x.reason ?? ""}`,
       reference: (
         <span className="block leading-tight">
-          {/* Designer fix list P14 (recheck): each e-wallet entry shows its own number, so "Correction of EWT-10" and "Corrected by EWT-11" point at visible rows. */}
-          <span className="font-mono text-sm text-muted">{x.id}</span>{" · "}
+          {/* Designer Fix List M04 (02-Dec-2026): no internal entry numbers (EWT-…) — plain wording and the real document number:
+              Rescue RSC-…, Debit Memo DM-…, Credit Memo CM-…, Repair job order JO-…, receipt for a top-up. */}
           {x.referenceType === "Rescue" ? (
-            <>Rescue <Link to={`/client/rescue?open=${x.referenceId}`} className="font-mono text-brand-600 hover:underline">{x.referenceId}</Link></>
+            <>Rescue <Link to={`/client/rescue?open=${x.referenceId}`} className="font-mono text-brand-600 hover:underline">{x.referenceId}</Link>
+              {x.debitMemoNo && <> · Debit Memo <span className="font-mono">{x.debitMemoNo}</span></>}</>
           ) : x.type === "Reversal" ? (
-            <>Correction of <span className="font-mono">{x.reversesId}</span></>
+            <>{x.creditMemoNo ? <>Credit Memo <span className="font-mono">{x.creditMemoNo}</span></> : "Correction"}
+              {x.corrects?.referenceId && <span className="block text-sm text-muted">corrects {docLabel(x.corrects.referenceType)} <span className="font-mono">{x.corrects.referenceId}</span></span>}</>
           ) : (
-            <>{x.referenceType !== "Top-up" && `${x.referenceType} `}<span className="font-mono">{x.referenceId}</span></>
+            <>{x.referenceType !== "Top-up" && `${docLabel(x.referenceType)} `}<span className="font-mono">{x.referenceId}</span></>
           )}
           {/* Client decision Q11: a debit memo also shows what it bills — job order / rescue / EIR and the chassis (Delbros DM reference). */}
           {x.debitMemoFor && <span className="block text-sm text-muted">for {x.debitMemoFor}</span>}
@@ -185,7 +191,7 @@ export function ClientEwalletPage() {
               <Badge tone="success" dot={false} icon={<FileText className="size-3" aria-hidden />}>Acknowledgement receipt</Badge>
             </button>
           )}
-          {x.reversedById && <span className="ml-1"><Badge tone="neutral" dot={false}>Corrected by {x.reversedById}</Badge></span>}
+          {x.reversedById && <span className="ml-1"><Badge tone="neutral" dot={false}>{x.correctedByMemoNo ? `Corrected by Credit Memo ${x.correctedByMemoNo}` : "Corrected"}</Badge></span>}
           {(x.reason || direct) && (
             <span className="block text-sm text-muted">
               {[x.reason, direct ? "Posted directly by Treasury — no portal request needed (e.g. the opening deposit)" : ""].filter(Boolean).join(" · ")}
@@ -200,7 +206,7 @@ export function ClientEwalletPage() {
     search: `${e.entry} ${e.reference} ${e.contractNo ?? ""}`,
     reference: (
       <span className="block leading-tight">
-        <span className="font-mono">{e.reference}</span>{e.contractNo ? ` · ${e.contractNo}` : ""}
+        {[e.reference && <span key="r" className="font-mono">{e.reference}</span>, e.contractNo && <span key="c">{e.reference ? " · " : "Contract "}{e.contractNo}</span>]}
         {e.entry === "Bond received" && (
           <button type="button" className="ml-1 align-middle" title="View / print the non-VAT Acknowledgement Receipt"
             onClick={(ev) => { ev.stopPropagation(); setReceipt({ receiptNo: e.reference, date: e.at, amount: e.amount, purpose: `Cash bond${e.contractNo ? ` — contract ${e.contractNo}` : ""}` }); }}>
@@ -370,7 +376,9 @@ function BondCard({ bonds, onReceipt }: { bonds?: Bond[]; onReceipt: (d: ArDoc) 
               </span>
               {b.outcome && (
                 <span className="mt-0.5 block text-sm text-ink-2">
-                  {b.outcome.kind} {formatDate(b.outcome.at)} · {formatPhp(b.outcome.amount)} · ref <span className="font-mono">{b.outcome.reference}</span>
+                  {/* Designer Fix List M02: a closed bond has no refund reference on the client screen. */}
+                  {b.outcome.kind} {formatDate(b.outcome.at)} · {formatPhp(b.outcome.amount)}
+                  {b.outcome.reference && <> · ref <span className="font-mono">{b.outcome.reference}</span></>}
                 </span>
               )}
             </span>
@@ -408,7 +416,8 @@ function TopupRequestsCard({ list, onResubmit, onReceipt }: { list?: Topup[]; on
                   <span className="min-w-0">
                     <span className="font-mono font-medium">{x.id}</span> · {formatPhp(x.amount)}
                     <span className="block text-sm text-muted">
-                      Sent {formatDateTime(x.submittedAt)}{x.transferDate ? ` · transferred ${formatDate(x.transferDate)}` : ""}{x.method ? ` · ${x.method}` : ""}
+                      {/* Designer Fix List N04: in the order it happens — the client transfers, then sends the request. */}
+                      {x.transferDate ? `Transferred ${formatDate(x.transferDate)} · sent ${formatDateTime(x.submittedAt)}` : `Sent ${formatDateTime(x.submittedAt)}`}{x.method ? ` · ${x.method}` : ""}
                       {x.paymentRef ? <> · ref <span className="font-mono">{x.paymentRef}</span></> : null}
                       {x.resubmitOf ? ` · resubmission of ${x.resubmitOf}` : ""}
                       {x.checkNo ? ` · check ${x.checkNo} (${x.checkBank}, dated ${formatDate(x.checkDate)})` : ""}
@@ -520,7 +529,7 @@ function TopupDialog({ open, resubmit, ledger, clientCode, onClose }: { open: bo
           {/* Timeline 2 review: the fund is named — this request tops up the e-wallet only; the cash bond has its own route (proposed). */}
           <p className="rounded-xl bg-surface-alt px-4 py-3 text-sm">
             <span className="text-sm text-muted">Fund</span> <strong>E-wallet</strong> — for rescue, repair and debit-memo charges.
-            <span className="block text-sm text-muted">This form does not add to your cash bond. The bond amount is set in your contract; to add to it, ask your Account Executive — Treasury issues a non-VAT Acknowledgement Receipt for the bond once the funds clear.</span>
+            <span className="block text-sm text-muted">This form tops up your e-wallet only. Your cash bond is the amount set in your contract and is paid when the contract is signed — Treasury issues a non-VAT Acknowledgement Receipt for it once the funds clear.</span>
           </p>
           <PayeeBox clientCode={clientCode} compact />
           {w && (

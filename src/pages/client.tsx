@@ -232,7 +232,7 @@ export function ClientEwaPage() {
   type Row = EwaRow;
   const [view, setView] = useState<Row | null>(null);
   const [docsOf, setDocsOf] = useState<string | null>(null);
-  // Notification links open the record: /client/ewa?open=EU-000781 (…&cancel=1 from the dashboard opens the cancel dialog).
+  // Notification links open the record: /client/ewa?open=EWA00000000781 (…&cancel=1 from the dashboard opens the cancel dialog).
   useOpenParam(ewas.data as Row[] | undefined, (r, id) => r.euNo === id, (r, action) => {
     if (action === "cancel" && clientCanCancel(r)) { setCancelWhy(""); setCancelOf(r); } else setView(r);
   });
@@ -537,8 +537,9 @@ export function ClientEwaPage() {
           {
             id: "act",
             header: () => <span className="block text-right">Actions</span>,
+            // Designer Fix List N05: the two icons stack, so the Actions column fits on the page with the longer EWA numbers.
             cell: (c) => (
-              <span className="flex items-center justify-end gap-2">
+              <span className="flex flex-col items-end gap-1">
                 <Button
                   size="sm"
                   variant="ghost"
@@ -2079,7 +2080,8 @@ function InvoicePrint({
           <p>Invoice date {formatDate(i.invoiceDate)}</p>
           {i.acknowledgedAt && <p>SOA received on {formatDate(i.acknowledgedAt)}</p>}
           <p>
-            Due {dueText(i)} · {i.creditTermDays} days
+            {/* Designer Fix List N02: "Due: awaiting SOA receipt date" (no "· 30 days" until there is a date). */}
+            {i.dueDate || i.status === "Cancelled" ? `Due: ${dueText(i)} · ${i.creditTermDays} days` : `Due: ${dueText(i).replace(/^A/, "a")}`}
           </p>
         </div>
       </div>
@@ -2451,7 +2453,7 @@ export function ClientInvoicesPage() {
         title={<span className="font-mono">{inv?.invoiceNo}</span>}
         description={
           inv
-            ? `Invoice date ${formatDate(inv.invoiceDate)} · ${inv.isLease ? `period ${formatDate(inv.periodStart)} – ${formatDate(inv.periodEnd)}${billingStatementRef(inv) ? ` · billing statement ${billingStatementRef(inv)}` : ""}` : periodLabel(inv)} · due ${cancelled(inv) ? "—" : dueText(inv)}`
+            ? `Invoice date ${formatDate(inv.invoiceDate)} · ${inv.isLease ? `period ${formatDate(inv.periodStart)} – ${formatDate(inv.periodEnd)}${billingStatementRef(inv) ? ` · billing statement ${billingStatementRef(inv)}` : ""}` : periodLabel(inv)} · due ${cancelled(inv) ? "—" : inv.dueDate ? dueText(inv) : dueText(inv).replace(/^A/, "a")}`
             : undefined
         }
         size="lg"
@@ -2516,10 +2518,10 @@ export function ClientInvoicesPage() {
               <thead>
                 <tr className="border-b border-line text-left text-sm text-muted">
                   <th className="py-2.5">Description · unit</th>
-                  <th>From – to</th>
-                  <th className="text-right">Days</th>
-                  <th className="text-right">Rate</th>
-                  <th className="text-right">Amount</th>
+                  <th className="pl-4">From – to</th>
+                  <th className="pl-4 text-right">Days</th>
+                  <th className="pl-6 text-right">Rate</th>
+                  <th className="pl-6 text-right">Amount</th>
                 </tr>
               </thead>
               <tbody>
@@ -2535,14 +2537,14 @@ export function ClientInvoicesPage() {
                       {/* Timeline 2 review: lease lines come from the unit's hire (Gate Out → Gate In) inside the billed week. */}
                       {l.lineType === "Lease" && l.reason && <span className="block text-sm text-muted">{l.reason}</span>}
                     </td>
-                    <td className="whitespace-nowrap text-sm text-muted">
+                    <td className="whitespace-nowrap pl-4 text-sm text-muted">
                       {l.from ? `${formatDate(l.from)}${l.to && l.to !== l.from ? ` – ${formatDate(l.to)}` : ""}` : "—"}
                     </td>
-                    <td className="text-right tabular">{l.days ?? ""}</td>
-                    <td className="whitespace-nowrap text-right tabular">
+                    <td className="pl-4 text-right tabular">{l.days ?? ""}</td>
+                    <td className="whitespace-nowrap pl-6 text-right tabular">
                       {l.rate != null ? formatPhp(l.rate) : ""}
                     </td>
-                    <td className="whitespace-nowrap text-right tabular">
+                    <td className="whitespace-nowrap pl-6 text-right tabular">
                       {formatPhp(l.amount)}
                     </td>
                   </tr>

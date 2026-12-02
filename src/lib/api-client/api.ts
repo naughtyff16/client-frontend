@@ -247,7 +247,8 @@ const isPortalSession = () => { const r = session()?.realm; return r === 'CLIENT
 // never paid back — and the client sees no refund wording. A bond paid back before that rule shows to the client as "Closed" with its date
 // and amount, so the bond ledger still balances; staff records keep the refund.
 const clientBondKind = (k: string) => (k === 'Refunded' ? 'Closed' : k);
-const clientBondOutcome = (o?: CashBond['outcome']) => o && { ...o, kind: clientBondKind(o.kind), note: o.kind === 'Refunded' ? 'Closed when the contract ended.' : o.note };
+// Designer Fix List M02 (02-Dec-2026): a closed bond carries no refund reference — "RF-…" read as a refund — on any client screen.
+const clientBondOutcome = (o?: CashBond['outcome']) => o && { ...o, kind: clientBondKind(o.kind), reference: o.kind === 'Refunded' ? undefined : o.reference, note: o.kind === 'Refunded' ? 'Closed when the contract ended.' : o.note };
 
 // ── Derived finance helpers ────────────────────────────────────────────────
 export function paymentStatus(i: Invoice): PaymentStatus {
@@ -356,6 +357,8 @@ function ewalletPost(clientCode: string, type: 'Replenishment' | 'Deduction' | '
   w.balance = round2(w.balance + signedAmount);
   const t: EwalletTxn = { id: nextNo('EWT', 'EWT-', 6), clientCode, at: nowIso(), type, amount: signedAmount, balanceAfter: w.balance, referenceType, referenceId, reason, by: session()?.userId ?? 'system', category: ewalletCategory(type, referenceType), ...extra };
   if (t.reversesId) { const orig = db.ewalletTxns.find((x) => x.id === t.reversesId); if (orig) orig.reversedById = t.id; }
+  // Designer Fix List M04: a correction in the client's favour is issued as a Credit Memo, and the client sees that number (not the EWT entry no.).
+  if (type === 'Reversal' && signedAmount > 0 && !t.creditMemoNo) t.creditMemoNo = nextNo('CM', 'CM-', 6);
   db.ewalletTxns.unshift(t);
   const c = clientOf(clientCode);
   notify('ewallet.movement', `E-wallet ${type.toLowerCase()}: ${c?.clientName}`, `₱${Math.abs(signedAmount).toLocaleString('en-PH')} · balance ₱${w.balance.toLocaleString('en-PH')}${w.balance < w.minimumBalance ? ' (below minimum)' : ''}`, { link: `/ewallet/${clientCode}`, clientCode, aeUserId: c?.aeAssigned });
@@ -1527,7 +1530,8 @@ export const api = {
         if (w.amount > p.refundable) throw new ApiError('REFUND_RECHECK_FAILED', `Re-check before refund: only ${formatPhpPlain(p.refundable)} is refundable now (the client owes ${formatPhpPlain(p.deductions)}). Reject the request or approve a lower amount.`, 409);
         w.refund = { ...r, by: u.userId }; w.status = 'Refunded';
         b.status = bondBalance(b) <= 0 ? 'Refunded' : 'Held';
-        bondNotice(b, w.id, 'Refund paid', `${formatPhpPlain(w.amount)} — bond closed on ${r.date} (ref ${r.reference}).`);
+        // Designer Fix List M02: the client notice carries no refund reference.
+        bondNotice(b, w.id, 'Refund paid', `${formatPhpPlain(w.amount)} — bond closed on ${r.date}.`);
         audit('cashbond.refunded', 'cashbond', b.id, { withdrawal: w.id, ...w.refund, recheck: w.recheck }); return b;
       });
     },
@@ -1762,7 +1766,7 @@ export const api = {
       if (f.expectedPickupAt && (Number.isNaN(Date.parse(f.expectedPickupAt)) || f.expectedPickupAt > validUntil || Date.parse(f.expectedPickupAt) < Date.now() - 3_600_000)) throw new ApiError('VALIDATION_FAILED', 'The expected pickup must fall within the EWA validity.', 422, { expectedPickupAt: 'Within the next 24 hours' });
       if ((f.remarks?.length ?? 0) > 300) throw new ApiError('VALIDATION_FAILED', 'Remarks are limited to 300 characters.', 422, { remarks: 'Max 300 characters' });
       // Client Portal Document 2 §3.5-07: new EWA codes are "EWA" followed by an 11-digit number (e.g. EWA00000000782), continuing the
-      // existing EWA sequence. Codes already issued (EU-000781 …) are kept as issued — separator and treatment of old codes to be confirmed.
+      // existing EWA sequence. Designer Fix List M01 (02-Dec-2026): the seeded EWAs use the same format (EWA00000000781 …).
       const euNo = nextNo('EU', 'EWA', 11);
       const e: Ewa = { euNo, clientCode, contractNo: f.contractNo, branchCode: f.branchCode, ...clean,
         units: f.units.map((l) => ({ ...l, usedChassis: [] })), createdAt, validUntil, createdVia: (u.realm === 'CLIENT_PORTAL' ? 'Portal' : 'Internal') as 'Portal' | 'Internal', status: 'Active' as const, extensionCount: 0, createdBy: u.userId,
@@ -1809,7 +1813,7 @@ export const api = {
       return tx(() => {
         const e = db.ewas.find((x) => x.euNo === euNo);
         if (!e) throw new ApiError('NOT_FOUND', `EWA ${euNo} not found.`, 404);
-        // Timeline 2 review (EU-000765): only a user of the EWA's pickup branch (or with access to it) may cancel it, so the Audit log names the right branch.
+        // Timeline 2 review (EWA00000000765): only a user of the EWA's pickup branch (or with access to it) may cancel it, so the Audit log names the right branch.
         if (!inScope(e.branchCode)) throw new ApiError('FORBIDDEN', `${euNo} is a ${e.branchCode} EWA — only ${e.branchCode} branch staff can cancel it.`, 403);
         if (!['Active', 'Partially Used', 'Expired'].includes(e.status)) throw new ApiError('INVALID_STATE', `EWA ${euNo} is ${e.status} and cannot be cancelled.`, 409);
         if (!reason.trim()) throw new ApiError('VALIDATION_FAILED', 'A cancellation reason is required.', 422, { reason: 'Required' });
@@ -3315,7 +3319,7 @@ export const api = {
           rows.push({ date: m.appliedAt ?? m.createdAt, docType: m.type === 'Debit' ? 'Debit Memo' : 'Credit Memo', docNo: m.memoNo, debit: m.type === 'Debit' ? m.amount : 0, credit: cr, ref: inv });
         });
         // DBL-EWL-007: Debit memos settled from the e-wallet show as an e-wallet credit.
-        db.ewalletTxns.filter((t) => t.clientCode === code && t.type === 'Deduction' && memos.some((m) => m.memoNo === t.referenceId || (m.referenceType === t.referenceType && m.referenceId === t.referenceId))).forEach((t) => rows.push({ date: t.at, docType: 'E-wallet applied', docNo: t.id, debit: 0, credit: -t.amount, ref: t.referenceId }));
+        db.ewalletTxns.filter((t) => t.clientCode === code && t.type === 'Deduction' && memos.some((m) => m.memoNo === t.referenceId || (m.referenceType === t.referenceType && m.referenceId === t.referenceId))).forEach((t) => rows.push({ date: t.at, docType: 'E-wallet applied', docNo: u.realm === 'CLIENT_PORTAL' ? (t.referenceId ?? '') : t.id, debit: 0, credit: -t.amount, ref: u.realm === 'CLIENT_PORTAL' ? 'paid from your e-wallet' : t.referenceId })); // Designer Fix List M04: no EWT- numbers for the client
         rows.sort((a, b) => a.date.localeCompare(b.date));
         let run = 0;
         const lines = rows.map((r) => { run = round2(run + r.debit - r.credit); return { ...r, balance: run }; });
@@ -3385,6 +3389,9 @@ export const api = {
         // DBL-EWL-007: deductions that settle a debit memo / invoice are pushed to aging at posting time.
         const txns = db.ewalletTxns.filter((t) => t.clientCode === code).map((t) => ({
           ...t, category: t.category ?? ewalletCategory(t.type, t.referenceType),
+          // Designer Fix List M04: the client sees document numbers, not entry numbers — what a correction corrects, and the memo that corrected an entry.
+          corrects: t.reversesId ? (() => { const o = db.ewalletTxns.find((x) => x.id === t.reversesId); return o ? { referenceType: o.referenceType, referenceId: o.referenceId } : undefined; })() : undefined,
+          correctedByMemoNo: t.reversedById ? db.ewalletTxns.find((x) => x.id === t.reversedById)?.creditMemoNo : undefined,
           debitMemoNo: t.referenceType === 'Rescue' ? db.rescues.find((r) => r.rescueNo === t.referenceId)?.debitMemoNo : t.referenceType === 'Debit Memo' ? t.referenceId : undefined,
           debitMemoFor: t.referenceType === 'Debit Memo' ? debitMemoSource(t.referenceId) : undefined,
           agingSyncedAt: t.type === 'Replenishment' ? undefined : t.at,
@@ -3414,7 +3421,7 @@ export const api = {
           }
           // Client decisions Q01 / C02: no refund wording — a past refund is the bond being closed.
           const shown = bondLedger.filter((e) => e.entry !== 'Withdrawal requested')
-            .map((e) => (e.entry === 'Bond refunded' ? { ...e, entry: ('Bond closed' as string) as typeof e.entry, reason: 'Closed when the contract ended.', status: clientBondKind(e.status) } : { ...e, status: clientBondKind(e.status) }));
+            .map((e) => (e.entry === 'Bond refunded' ? { ...e, entry: ('Bond closed' as string) as typeof e.entry, reference: '', reason: 'Closed when the contract ended.', status: clientBondKind(e.status) } : { ...e, status: clientBondKind(e.status) }));
           bondLedger.splice(0, bondLedger.length, ...(shown as typeof bondLedger));
         }
         const notifications = Object.values(db.notifications.filter((n) => n.link === `/ewallet/${code}` || (n.link === `/credit/status?client=${code}`)).reduce((acc, n) => { const k = `${n.at.slice(0, 16)}|${n.title}`; (acc[k] ??= { at: n.at, title: n.title, body: n.body, recipients: [] as string[] }).recipients.push(db.users.find((x) => x.userId === n.userId)?.name ?? n.userId); return acc; }, {} as Record<string, { at: string; title: string; body: string; recipients: string[] }>));
@@ -3536,6 +3543,10 @@ export const api = {
       if (action === 'confirm') { if (t.status !== 'Submitted') throw new ApiError('INVALID_STATE', 'Already confirmed.', 409); if (!bankRef?.trim()) throw new ApiError('VALIDATION_FAILED', 'Bank reference required.', 422, { bankRef: 'Required' }); t.status = 'Confirmed by Treasury'; t.bankRef = bankRef; t.receiptNo = x.receiptNo?.trim() || undefined; t.confirmedBy = me().userId; t.confirmedAt = nowIso(); }
       if (action === 'post') { if (t.status !== 'Confirmed by Treasury') throw new ApiError('INVALID_STATE', 'Treasury must confirm the funds first.', 409); const p = ewalletPost(t.clientCode, 'Replenishment', t.amount, 'Top-up', t.receiptNo ?? t.bankRef, 'Portal top-up', { receiptNo: t.receiptNo, treasuryRef: t.bankRef }); t.status = 'Posted'; t.postedBy = me().userId; t.postedAt = nowIso(); t.txnId = p.id; }
       if (action === 'reject') { if (!x.reason?.trim()) throw new ApiError('VALIDATION_FAILED', 'A rejection reason is required.', 422, { reason: 'Required' }); t.status = 'Rejected'; t.rejectedBy = me().userId; t.rejectedAt = nowIso(); t.rejectReason = x.reason.trim(); }
+      // Designer Fix List Part F / FRS N-04: the client is told when Treasury confirms or rejects its top-up (posting is notified by rule N24).
+      const clientUsers = db.users.filter((y) => y.realm === 'CLIENT_PORTAL' && y.clientCode === t.clientCode && y.status === 'Active').map((y) => y.userId);
+      if (action === 'confirm') notify('ewallet.topup.confirmed.portal', `Top-up ${t.id} confirmed — ${formatPhpPlain(t.amount)}`, 'Treasury confirmed the funds. The amount is posted to your e-wallet next, with an Acknowledgement Receipt.', { extraUsers: clientUsers, link: '/client/ewallet' });
+      if (action === 'reject') notify('ewallet.topup.rejected.portal', `Top-up ${t.id} not posted — ${formatPhpPlain(t.amount)}`, `${t.rejectReason} You can resubmit it from the E-wallet page.`, { extraUsers: clientUsers, link: '/client/ewallet' });
       audit(`topup.${action}`, 'ewallet', t.clientCode, t); persist();
       return structuredClone(t);
     },
@@ -3985,8 +3996,8 @@ export const api = {
         // Client decisions Q01 / C01 / C02: no refund line or "Refunded" status for the client — a bond paid back before the consumable rule is "Closed".
         const paidBack = b.withdrawals.find((w) => w.status === 'Refunded');
         return { id: b.id, contractNo: b.contractNo, amount: b.amount, dateReceived: b.dateReceived, receiptRef: b.receiptRef, paymentMethod: b.paymentMethod, status: b.status === 'Withdrawal Pending' ? 'Held' as const : clientBondKind(b.status),
-          outcome: b.outcome ? { kind: clientBondKind(b.outcome.kind), at: b.outcome.at, amount: b.outcome.amount, reference: b.outcome.reference, toContractNo: b.outcome.toContractNo }
-            : paidBack?.refund ? { kind: 'Closed', at: new Date(paidBack.refund.date).toISOString(), amount: paidBack.amount ?? paidBack.refundable, reference: paidBack.refund.reference, toContractNo: undefined } : undefined,
+          outcome: b.outcome ? { kind: clientBondKind(b.outcome.kind), at: b.outcome.at, amount: b.outcome.amount, reference: clientBondOutcome(b.outcome)!.reference, toContractNo: b.outcome.toContractNo }
+            : paidBack?.refund ? { kind: 'Closed', at: new Date(paidBack.refund.date).toISOString(), amount: paidBack.amount ?? paidBack.refundable, reference: undefined, toContractNo: undefined } : undefined,
           contract: ct ? { contractNo: ct.contractNo, contractType: ct.contractType, status: ct.status, expiryDate: ct.expiryDate, cashDeposit: ct.cashDeposit } : undefined };
       }));
     },
@@ -4146,7 +4157,7 @@ export const api = {
             ...k,
             // Document 1 §3.1 (BR-15): the pre-termination fee follows the signed contract only — the proposed formula and its example are not shown.
             lockInEnd: pt.lockInEnd, preTermination: { inLockIn: pt.inLockIn, lockInEnd: pt.lockInEnd, remainingDays: pt.remainingDays },
-            terms: { ...terms, paymentMethods: paymentMethodsFor(k.contractType, k.paymentMethod), dishonoredCheck: terms.dishonoredCheck ?? k.penalties.dishonoredCheck },
+            terms: { ...terms, paymentMethods: paymentMethodsFor(k.contractType, k.paymentMethod), dishonoredCheck: terms.dishonoredCheck } /* Designer Fix List N11: no Spot Lease dishonored-check fee in the Delbros amounts, so none is shown */,
             initialCosts: initialCostSummary(k.contractType, k.rates),
             minBillingDays: k.minBillingDays ?? MIN_BILLING_DAYS[k.contractType],
             renewalNotices: k.expiryDate && k.status === 'Active' ? renewalNoticeDates(k.expiryDate).map((n) => ({ ...n, sent: n.date <= today })) : [],

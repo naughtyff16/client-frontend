@@ -371,7 +371,7 @@ export interface Ewallet {
 // DBL-EWL-003 deduction scope + top-up / reversal / adjustment categories
 // 'Credit Memo' is the client-facing name of an approved correction (Client Portal Document 1 §2.1 / §2.2 — no generic Adjustment in the portal).
 export type EwalletCategory = 'Top-up' | 'Rescue' | 'Repair' | 'Debit Memo' | 'Credit Memo' | 'Contract-termination lease' | 'Reversal' | 'Adjustment';
-export interface EwalletTxn { id: string; clientCode: string; at: string; type: EwalletTxnType; amount: number; balanceAfter: number; referenceType: string; referenceId?: string; reason?: string; by: string; category?: EwalletCategory; receiptNo?: string; treasuryRef?: string; reversesId?: string; reversedById?: string; workflowId?: string }
+export interface EwalletTxn { id: string; clientCode: string; at: string; type: EwalletTxnType; amount: number; balanceAfter: number; referenceType: string; referenceId?: string; reason?: string; by: string; category?: EwalletCategory; receiptNo?: string; treasuryRef?: string; reversesId?: string; reversedById?: string; workflowId?: string; /** Credit Memo issued for a correction in the client's favour (Designer Fix List M04). */ creditMemoNo?: string }
 export interface TopupRequest { id: string; clientCode: string; amount: number; proofFileName?: string; status: 'Submitted' | 'Confirmed by Treasury' | 'Posted' | 'Rejected'; submittedAt: string; bankRef?: string; paymentRef?: string;
   receiptNo?: string; confirmedBy?: string; confirmedAt?: string; postedBy?: string; postedAt?: string; txnId?: string; rejectedBy?: string; rejectedAt?: string; rejectReason?: string;
   /** Portal top-up review (2026-11-11): what Treasury needs to match the transfer, the resubmission link and who was told. */

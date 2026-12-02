@@ -74,7 +74,9 @@ function ProfileModal({ open, onClose, client }: { open: boolean; onClose: () =>
     ['Signed in', formatDateTime(user.lastLogin)],
   ];
   return (
-    <Modal open={open} onClose={onClose} title="My profile" description="Your sign-in email is your user ID. To change your name, email or company details, contact your Account Executive." footer={<Button onClick={onClose}>Close</Button>}>
+    <Modal open={open} onClose={onClose} title="My profile" description={client
+        ? "Your sign-in email is your user ID. To change your name, email or company details, contact your Account Executive."
+        : "Your sign-in email is your user ID. To change your name, email or company details, contact Delbros Procurement."} /* Designer Fix List N08 */ footer={<Button onClick={onClose}>Close</Button>}>
       <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
         {rows.map(([l, v]) => <div key={l} className="min-w-0"><dt className="text-sm text-muted">{l}</dt><dd className="mt-0.5 break-words font-medium text-ink">{v}</dd></div>)}
       </dl>
@@ -124,10 +126,11 @@ function NotificationBell() {
                 <li key={n.id}>
                   <button type="button" onClick={() => openOne(n.id, n.link ?? '/client')} className={cn('flex w-full gap-3 rounded-[10px] px-3 py-2.5 text-left transition-colors duration-150 hover:bg-surface-alt', !n.read && 'bg-brand-50/60')}>
                     <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-brand-600')} aria-hidden />
-                    <span className="min-w-0">
-                      <span className={cn('block text-sm', n.read ? 'text-ink-2' : 'font-semibold text-ink')}>{n.title}{!n.read && <span className="sr-only"> (unread)</span>}</span>
-                      <span className="block text-sm text-muted">{n.body}</span>
-                      <span className="mt-0.5 block text-sm text-muted">{formatDateTime(n.at)}</span>
+                    {/* Designer Fix List N06: full title and text wrap (never cut off); times say PHT. */}
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                      <span className={cn('block whitespace-normal text-sm', n.read ? 'text-ink-2' : 'font-semibold text-ink')}>{n.title}{!n.read && <span className="sr-only"> (unread)</span>}</span>
+                      <span className="block whitespace-normal text-sm text-muted">{n.body}</span>
+                      <span className="mt-0.5 block text-sm text-muted">{formatDateTime(n.at)} PHT</span>
                     </span>
                   </button>
                 </li>

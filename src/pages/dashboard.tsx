@@ -456,7 +456,8 @@ function WalletCard({ x }: { x: Dash }) {
             <li key={t.id} className="flex justify-between gap-3 py-3 text-sm first:pt-0">
               <span className="min-w-0">
                 <span className="block">{formatDate(t.at)} · {t.type === "Replenishment" ? "Top-up" : t.type === "Reversal" ? (t.amount >= 0 ? "Credit memo" : "Debit memo") : t.category === "Adjustment" ? (t.amount >= 0 ? "Credit memo" : "Debit memo") : t.category === "Contract-termination lease" ? "Debit memo" : t.category ?? t.type}</span>
-                <span className="block truncate text-sm text-muted">{[t.referenceType, t.referenceId].filter(Boolean).join(" ")}</span>
+                {/* Designer Fix List M04: document numbers, never the EWT- entry number (a correction shows its Credit Memo). */}
+                <span className="block truncate text-sm text-muted">{t.type === "Reversal" ? (t.creditMemoNo ? `Credit Memo ${t.creditMemoNo}` : "Correction") : [t.referenceType === "Top-up" ? "Receipt" : t.referenceType === "Repair" ? "Repair job order" : t.referenceType, t.referenceId].filter(Boolean).join(" ")}</span>
               </span>
               <span className="shrink-0 whitespace-nowrap text-right">
                 <MoneyText value={t.amount} />
@@ -497,7 +498,7 @@ function ChargesCard({ x }: { x: Dash }) {
                 </div>
                 <p className="mt-1 text-sm">
                   {s.how === "ewallet" ? (
-                    <>Deducted from your e-wallet {formatDate(s.at)} ({s.txnId}) · balance after {formatPhp(s.balanceAfter)} · <Link to="/client/ewallet" className={linkCls}>see ledger</Link></>
+                    <>Deducted from your e-wallet {formatDate(s.at)} · balance after {formatPhp(s.balanceAfter)} · <Link to="/client/ewallet" className={linkCls}>see ledger</Link></>
                   ) : s.how === "invoice_due" ? (
                     <span className="text-warning">On invoice {s.invoiceNo} · {formatPhp(s.balance)} due {formatDate(s.dueDate)} · <Link to={`/client/invoices?open=${s.invoiceNo}`} className={linkCls}>view invoice</Link></span>
                   ) : s.how === "paid" ? (
@@ -621,7 +622,8 @@ function ReturnsCard({ x, eqName, branchName }: { x: Dash; eqName: (c?: string) 
 
 // ── EWA history: trucker, equipment type and the cancellation reason ──
 function EwaHistoryCard({ x, eqName }: { x: Dash; eqName: (c?: string) => string }) {
-  const cols = "lg:grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_8.5rem_8.5rem_7rem]";
+  // Designer Fix List M01: the first column fits "EWA" + 11 digits.
+  const cols = "lg:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_8.5rem_8.5rem_10rem]";
   return (
     <Card className="lg:col-span-2">
       <CardHeader title="EWA history" actions={<Link to="/client/ewa" className="text-sm font-medium text-brand-600 hover:underline">All EWAs</Link>} />

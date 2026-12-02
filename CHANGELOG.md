@@ -4,6 +4,23 @@ Temporary log of the correction and UI/UX work, newest first, so the team can fo
 The same entries open from the sticky “Change log” button (bottom-right) on both sign-in pages while `app-config.json` has `"showChangeLog": true`.
 Source of truth: `src/lib/shared/changelog.ts` — regenerate this file with `node scripts/changelog-md.mjs`.
 
+## 02-Dec-2026
+
+### Client portal — Designer Fix List (2 Dec 2026): M01–M10, N01–N12 `Fix`
+
+**Why:** Ja Assure checked every Client Portal screen and listed 10 major and 12 minor points. The points that do not wait for a Delbros answer are fixed; the rest are left as they are until Delbros answers.
+
+- M01 — every EWA number is "EWA" + 11 digits, the seeded ones too (EU-000781 → EWA00000000781) — list, detail, notices, e-mails, print.
+- M02 — a closed cash bond shows no refund reference (RF-…) to the client: bond card, contract, ledger and the "Cash bond closed" notice.
+- M03 — sample bonds use the Delbros amounts: LTL ₱20,000, QLP ₱10,000, Spot Lease ₱20,000 (QLP-2025-0019 ₱10,000, SPL-2025-0007 ₱20,000, Bayside QLP ₱10,000).
+- M04 — the client e-wallet ledger and statement show document numbers, not EWT- entry numbers: Rescue RSC-…, Debit Memo DM-…, Credit Memo CM-… (a correction now carries its own credit memo number, e.g. CM-000012 for the DM-000039 correction).
+- M05 — "showDemoLogins" is false in app-config.json (no demo box on sign-in or code screen); the top-up page shows no demo bank details until the approved account is configured (Q12).
+- N01 invoice detail columns spaced; N02 printed invoice "Due: awaiting SOA receipt date"; N04 TU-000002 transferred the day before it was sent (shown in that order); N05 EWA list Actions column fits; N06 notifications wrap in full and show PHT; N08 vendor profile says Delbros Procurement; N10 top-up note no longer implies the bond can grow; N11 Spot Lease shows no dishonored-check fee (none in the Delbros amounts).
+- Part F — the client is told when Treasury confirms or rejects a top-up; Metro Container has its seeded e-wallet notices (funded, rescue debit, below ₱10,000). Mock DB version 30.
+- Not changed, waiting for Delbros: M06 (Q02), M07 (Q17), M08 invoice category wording (Q17), M09 (Q05), M10 (Q11, staff app), N03 (X11), N07 (Q15), N09 (X09), N12 (Q18).
+
+**Result:** fixlist.test.ts extended (207 of 207 tests pass). Screens checked in Chrome; evidence in doc/Part-F.
+
 ## 01-Dec-2026
 
 ### Client portal — second round of Delbros answers to the Client Decisions `Feature`

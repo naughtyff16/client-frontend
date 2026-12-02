@@ -129,7 +129,7 @@ function ContractDetail({ c, eqName, onRequest }: { c: Ct; eqName: (c: string) =
             <Term label="Cash bond">
               {c.bonds.length ? c.bonds.map((b) => (
                 <span key={b.id} className="block">
-                  {formatPhp(b.amount)} received {formatDate(b.dateReceived)} ({b.receiptRef}) — {b.outcome ? `${b.outcome.kind.toLowerCase()} ${formatDate(b.outcome.at)}, ref ${b.outcome.reference}` : b.status.toLowerCase()}
+                  {formatPhp(b.amount)} received {formatDate(b.dateReceived)} ({b.receiptRef}) — {b.outcome ? `${b.outcome.kind.toLowerCase()} ${formatDate(b.outcome.at)}${b.outcome.reference ? `, ref ${b.outcome.reference}` : ""}` : b.status.toLowerCase()}
                   {b.outcome && <span className="block text-sm font-normal text-muted">{b.outcome.note}</span>}
                 </span>
               )) : "No cash bond on this contract"}
@@ -168,7 +168,7 @@ function ContractDetail({ c, eqName, onRequest }: { c: Ct; eqName: (c: string) =
         </Term>
         <Term label="Late payment interest">{c.penalties.lateInterestPct}% per month</Term>
         <Term label="Non-return penalty">{formatPhp(t.nonReturn)} {t.nonReturnBasis}</Term>
-        <Term label="Dishonored check">{formatPhp(t.dishonoredCheck)}</Term>
+        {t.dishonoredCheck != null && <Term label="Dishonored check">{formatPhp(t.dishonoredCheck)}</Term>}
         <Term label="Deferred check">{formatPhp(t.deferredCheck)}</Term>
         {/* Delbros source data: the ₱200 + ₱80 are collected once with the initial monetary requirements, before activation. */}
         <Term label="Common handling fee">{formatPhp(t.handlingFee)}<span className="block text-sm font-normal text-muted">{ONE_TIME_FEES_NOTE}</span></Term>

@@ -47,7 +47,7 @@ function buildSeedAt(): Db {
     mk('ADMIN', 'System Administrator', 'IT Administrator', ['SYS_ADMIN']),
     mk('BG.MNL', 'Rocky Santos', 'Branch Generalist', ['BRANCH_GENERALIST'], 'MNL', { warehouseCode: 'WH-MNL' }),
     mk('BG.CEB', 'Ana Villanueva', 'Branch Generalist', ['BRANCH_GENERALIST'], 'CEB', { warehouseCode: 'WH-CEB' }),
-    // Timeline 2 review: the Cavite branch user who cancelled EU-000765 (a CAV EWA) — the Audit log now names a Cavite actor.
+    // Timeline 2 review: the Cavite branch user who cancelled EWA00000000765 (a CAV EWA) — the Audit log now names a Cavite actor.
     mk('BG.CAV', 'Noel Bautista', 'Branch Generalist', ['BRANCH_GENERALIST'], 'CAV'),
     mk('DYM.MNL', 'Carlos Mendoza', 'Deputy Yard Manager', ['DYM'], 'MNL'),
     mk('RM.NCR', 'Liza Gomez', 'Regional Manager', ['REGIONAL_MANAGER'], 'HO'),
@@ -117,7 +117,7 @@ function buildSeedAt(): Db {
   const contract = (no: string, clientCode: string, type: Contract['contractType'], cls: Contract['class'], months: number | undefined, base: number, status: Contract['status'] = 'Active'): Contract => ({
     contractNo: no, clientCode, contractType: type, class: cls, effectiveDate: manilaDay(ago(200)), expiryDate: months ? manilaDay(addDays(ago(200), months * 30)) : undefined,
     // Client Portal Document 1 §1.9 / BRD UC-02: the billing cycle is set per contract — the demo contracts follow their client's billing (Monthly for Pacific Movers).
-    unitQty: 10, region: 'NCR', paymentMethod: 'Check', billingCycle: clients.find((x) => x.clientCode === clientCode)?.billingCycle ?? 'Weekly', creditTermDays: 30, cashDeposit: status === 'Active' ? CONTRACT_TERMS[type].cashBond : 20000, lockInMonths: type === 'LTL' ? 12 : 0,
+    unitQty: 10, region: 'NCR', paymentMethod: 'Check', billingCycle: clients.find((x) => x.clientCode === clientCode)?.billingCycle ?? 'Weekly', creditTermDays: 30, cashDeposit: CONTRACT_TERMS[type].cashBond /* Designer Fix List M03: LTL ₱20,000, QLP ₱10,000, Spot Lease ₱20,000 */, lockInMonths: type === 'LTL' ? 12 : 0,
     // Client Portal Document 1 §3: penalties come from the contract type's own terms (LTL / QLP / Spot Lease differ). Spot Lease has no
     // dishonored-check amount in the document, so the contract keeps its own signed value.
     penalties: { nonReturn: CONTRACT_TERMS[type].nonReturn, deferredCheck: CONTRACT_TERMS[type].deferredCheck, lateInterestPct: 2, dishonoredCheck: CONTRACT_TERMS[type].dishonoredCheck ?? 2500 }, status, createdAt: ago(210),
@@ -162,12 +162,12 @@ function buildSeedAt(): Db {
     Object.assign(q, { effectiveDate: manilaDay(ago(420)), expiryDate: manilaDay(ago(241)), unitQty: 4, createdAt: ago(425), signatoryId: 'C-00123-1',
       rates: q.rates.map((r, i) => ({ ...r, qty: i < 2 ? 2 : 0 })), entitlementByType: true,
       history: [{ status: 'Active', at: ago(420), by: 'AE.JREYES' }, { status: 'Renewal notice — 1 month', at: ago(271), by: 'system' }, { status: 'Expired', at: ago(240), by: 'system', note: 'End date reached' }],
-      cashDeposit: 15000,
+      cashDeposit: 10000, // Designer Fix List M03: QLP bond ₱10,000 (Delbros amounts)
       // Timeline 2 review: renewal state on the inactive contract — ABC declined the QLP renewal and signed a long-term lease instead.
       renewal: { state: 'Not renewed', date: manilaDay(ago(250)), decidedBy: 'AE.JREYES', note: 'Client declined a QLP renewal at the 1-month notice and signed the long-term lease LTL-2026-0045 instead.', successor: 'LTL-2026-0045' },
       documents: [{ kind: 'Signed copy', fileName: 'QLP-2025-0019-signed.pdf', at: ago(423), by: 'AE.JREYES' }] });
     const t = contracts.find((c) => c.contractNo === 'SPL-2025-0007')!;
-    Object.assign(t, { effectiveDate: manilaDay(ago(560)), unitQty: 3, createdAt: ago(565), lockInMonths: 0, cashDeposit: 10000,
+    Object.assign(t, { effectiveDate: manilaDay(ago(560)), unitQty: 3, createdAt: ago(565), lockInMonths: 0, cashDeposit: 20000,
       // Spot Lease has no contractual expiry (BR-12): the date shown is the termination date. Replaced by the long-term lease.
       renewal: { state: 'Replaced by a new contract', date: manilaDay(ago(201)), decidedBy: 'SALESDIR', note: 'Terminated early by agreement; all units moved to LTL-2026-0045. Spot Lease contracts have no renewal date.', successor: 'LTL-2026-0045' },
       termination: { workflowId: 'WF-CTT-1', reason: 'Moved all units to the long-term lease LTL-2026-0045', status: 'Approved', effectiveDate: manilaDay(ago(201)), fee: 0, feeEnteredBy: 'AE.JREYES', feeEnteredAt: ago(215) },
@@ -236,15 +236,15 @@ function buildSeedAt(): Db {
         { ...base, gatePassNo: 'MNL0881', direction: 'IN', actualEventAt: inAt, encodedAt: inAt, eirNo: 'EIR-MNL-000181', pairedGatePassNo: 'MNL0880', originBranchCode: 'MNL', remarks: 'Tail lamp and wiring damaged — chargeable ₱4,500 (billed on DWLCI-261118)', inspection: checklist({ 'Lights & wiring': 4500 }) });
     }
     // Portal dashboard review (BR-16): an ABC unit hired out at Cavite and returned at Manila with the IT-issued cross-branch approval code.
-    // A cracked tail lamp was found at Gate In — chargeable ₱950 on the inbound EIR. It is the oldest release, so it keeps EU-000599 and the other EU numbers do not move.
+    // A cracked tail lamp was found at Gate In — chargeable ₱950 on the inbound EIR. It is the oldest release, so it keeps EWA00000000599 and the other EU numbers do not move.
     const xb = chassis.find((c) => c.branchCode === 'CAV' && c.status === 'Available');
     if (xb) {
       const outAt = ago(80), inAt = addHours(ago(44), 2.5), base = { chassisNo: xb.chassisNo, clientCode: 'C-00123', contractNo: 'LTL-2026-0045', trucker: 'XYZ Trucking', truckPlateNo: 'NAB 5601', driverName: 'Arnel Bautista', driverLicenseNo: 'N03-20-112233',
         generalAssessment: 'Roadworthy' as const, signature: DEMO_SIGNATURE, encodedBy: 'BG.MNL' };
-      histEwas.push({ euNo: 'EU-000599', clientCode: 'C-00123', contractNo: 'LTL-2026-0045', branchCode: 'CAV', driverName: 'Arnel Bautista', driverLicenseNo: 'N03-20-112233', truckPlateNo: 'NAB 5601', trucker: 'XYZ Trucking',
+      histEwas.push({ euNo: 'EWA00000000599', clientCode: 'C-00123', contractNo: 'LTL-2026-0045', branchCode: 'CAV', driverName: 'Arnel Bautista', driverLicenseNo: 'N03-20-112233', truckPlateNo: 'NAB 5601', trucker: 'XYZ Trucking',
         // Portal EWA list review: partly released — 1 of 2 units left the gate; the EWA expired and the second unit lapsed.
         units: [{ equipmentType: xb.chassisType, qty: 2, usedChassis: [xb.chassisNo] }], createdAt: addHours(outAt, -2), validUntil: addHours(outAt, 22), createdVia: 'Portal', status: 'Expired', extensionCount: 0, createdBy: 'client@abclogistics.ph' });
-      gatePasses.push({ ...base, gatePassNo: 'CAV0871', direction: 'OUT', euNo: 'EU-000599', truckOrcr: 'OR 4100195 / CR 5200295', actualEventAt: outAt, encodedAt: outAt, branchCode: 'CAV', eirNo: 'EIR-CAV-000214', pairedGatePassNo: 'MNL0884', inspection: checklist() },
+      gatePasses.push({ ...base, gatePassNo: 'CAV0871', direction: 'OUT', euNo: 'EWA00000000599', truckOrcr: 'OR 4100195 / CR 5200295', actualEventAt: outAt, encodedAt: outAt, branchCode: 'CAV', eirNo: 'EIR-CAV-000214', pairedGatePassNo: 'MNL0884', inspection: checklist() },
         { ...base, gatePassNo: 'MNL0884', direction: 'IN', actualEventAt: inAt, encodedAt: inAt, branchCode: 'MNL', originBranchCode: 'CAV', crossBranchCode: 'XB-7Q4K2M', eirNo: 'EIR-CAV-000214', pairedGatePassNo: 'CAV0871',
           remarks: 'Left tail lamp cracked — chargeable on the inbound EIR', inspection: checklist({ 'Lights & wiring': 950 }) });
       eirs.push({ eirNo: 'EIR-CAV-000214', gatePassOutNo: 'CAV0871', gatePassInNo: 'MNL0884', clientCode: 'C-00123', chassisNo: xb.chassisNo, chassisType: xb.chassisType, eirOutDate: outAt, eirInDate: inAt, depotCode: 'CAV', contractNo: 'LTL-2026-0045', reprintCount: 0 });
@@ -252,10 +252,10 @@ function buildSeedAt(): Db {
       crossBranch.push({ code: 'XB-7Q4K2M', chassisNo: xb.chassisNo, toBranch: 'MNL', used: true, expiresAt: addHours(ago(45), 72) });
     }
   }
-  // Review 1.1: EU numbers follow creation dates (oldest = EU-000600). The fixed recent EWAs (EU-000765 … EU-000781) are all newer.
+  // Review 1.1: EU numbers follow creation dates (oldest = EWA00000000600). The fixed recent EWAs (EWA00000000765 … EWA00000000781) are all newer.
   {
     const renum: Record<string, string> = {};
-    [...histEwas].filter((e) => e.euNo.startsWith('EU-TMP-')).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).forEach((e, k) => { renum[e.euNo] = `EU-${String(600 + k).padStart(6, '0')}`; });
+    [...histEwas].filter((e) => e.euNo.startsWith('EU-TMP-')).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).forEach((e, k) => { renum[e.euNo] = `EWA${String(600 + k).padStart(11, '0')}`; });
     histEwas.forEach((e) => { e.euNo = renum[e.euNo] ?? e.euNo; });
     gatePasses.forEach((g) => { if (g.euNo) g.euNo = renum[g.euNo] ?? g.euNo; });
   }
@@ -467,7 +467,7 @@ function buildSeedAt(): Db {
       { step: 2, label: 'IT account provisioning', roles: ['SYS_ADMIN'], decision: 'Pending', dueAt: ahead(0.6) }] }),
     wf({ id: 'WF-UNL-1', matrixCode: 'ACCOUNT_UNLOCK', title: 'Unlock account — BG.CEB (5 failed sign-in attempts)', subjectType: 'user', subjectId: 'BG.CEB', requestedBy: 'BG.CEB', requestedAt: addHours(now(), -3), steps: [
       { step: 1, label: 'IT verification and unlock', roles: ['SYS_ADMIN'], decision: 'Pending', dueAt: addHours(now(), 5) }] }),
-    wf({ id: 'WF-EWX-2', matrixCode: 'EWA_EXTENSION', title: 'EWA extension — EU-000779 (revalidation after expiry)', subjectType: 'ewa', subjectId: 'EU-000779', requestedBy: 'AE.JREYES', requestedAt: ago(2), currentStep: 1, steps: [
+    wf({ id: 'WF-EWX-2', matrixCode: 'EWA_EXTENSION', title: 'EWA extension — EWA00000000779 (revalidation after expiry)', subjectType: 'ewa', subjectId: 'EWA00000000779', requestedBy: 'AE.JREYES', requestedAt: ago(2), currentStep: 1, steps: [
       { step: 1, label: 'Manager approval', roles: ['DYM', 'REGIONAL_MANAGER', 'OPS_MANAGER'], decision: 'Approved', decidedBy: 'OPSMGR', decidedAt: ago(1.8), comment: 'OPSMGR:OPS_MANAGER:Trucker delayed by port congestion — extend 24 h|' },
       { step: 2, label: 'IT / authorised revalidation', roles: ['SYS_ADMIN'], decision: 'Pending', dueAt: ago(0.8) }] }),
     wf({ id: 'WF-XBR-1', matrixCode: 'CROSS_BRANCH_RETURN', title: 'Cross-branch return code — DW-CEB-1046 returning to Manila', subjectType: 'chassis', subjectId: 'DW-CEB-1046', requestedBy: 'BG.MNL', requestedAt: ago(3), currentStep: 2, steps: [
@@ -518,10 +518,10 @@ function buildSeedAt(): Db {
     wf({ id: 'WF-HL-1', matrixCode: 'HOLD_LIFT', title: 'Hold lift — Pacific Movers Corp.', subjectType: 'client', subjectId: 'C-00188', amount: 308000, requestedBy: 'CNC.MGR', requestedAt: ago(3), steps: [
       { step: 1, label: 'Tier 2 — Officer 1 + Finance Manager', roles: ['CNC_OFFICER', 'FINANCE_MANAGER'], decision: 'Pending', dueAt: ago(1) }] }),
     // Gate (SCR-14/18 review): populated extension and late-encoding approval examples.
-    wf({ id: 'WF-EWX-1', matrixCode: 'EWA_EXTENSION', title: 'EWA extension — EU-000776', subjectType: 'ewa', subjectId: 'EU-000776', requestedBy: 'AE.JREYES', requestedAt: addHours(now(), -2), steps: [
+    wf({ id: 'WF-EWX-1', matrixCode: 'EWA_EXTENSION', title: 'EWA extension — EWA00000000776', subjectType: 'ewa', subjectId: 'EWA00000000776', requestedBy: 'AE.JREYES', requestedAt: addHours(now(), -2), steps: [
       { step: 1, label: 'Manager approval', roles: ['DYM', 'REGIONAL_MANAGER', 'OPS_MANAGER'], decision: 'Pending', dueAt: ahead(1) }, { step: 2, label: 'IT / authorised revalidation', roles: ['SYS_ADMIN'], decision: 'Pending' }] }),
-    // Timeline 2 review: ABC's EU-000770 extension — manager approved, waiting for IT revalidation (the client sees "Extension requested").
-    wf({ id: 'WF-EWX-3', matrixCode: 'EWA_EXTENSION', title: 'EWA extension — EU-000770 (ABC Logistics)', subjectType: 'ewa', subjectId: 'EU-000770', requestedBy: 'client@abclogistics.ph', requestedAt: addHours(now(), -14), currentStep: 1, steps: [
+    // Timeline 2 review: ABC's EWA00000000770 extension — manager approved, waiting for IT revalidation (the client sees "Extension requested").
+    wf({ id: 'WF-EWX-3', matrixCode: 'EWA_EXTENSION', title: 'EWA extension — EWA00000000770 (ABC Logistics)', subjectType: 'ewa', subjectId: 'EWA00000000770', requestedBy: 'client@abclogistics.ph', requestedAt: addHours(now(), -14), currentStep: 1, steps: [
       { step: 1, label: 'Manager approval', roles: ['DYM', 'REGIONAL_MANAGER', 'OPS_MANAGER'], decision: 'Approved', decidedBy: 'DYM.MNL', decidedAt: addHours(now(), -12), comment: 'DYM.MNL:DYM:Customs hold confirmed with the port — extend 24 h|' },
       { step: 2, label: 'IT / authorised revalidation', roles: ['SYS_ADMIN'], decision: 'Pending', dueAt: addHours(now(), 12) }] }),
     wf({ id: 'WF-LE-1', matrixCode: 'LATE_ENCODING_CM', title: `Late encoding 9 days — ${gatePasses[2]?.gatePassNo}`, subjectType: 'gatepass', subjectId: gatePasses[2]?.gatePassNo ?? '', requestedBy: 'BG.MNL', branchCode: gatePasses[2]?.branchCode, steps: [
@@ -686,20 +686,26 @@ function buildSeedAt(): Db {
       note('N-CL-11', addHours(now(), -0.55), `Rescue RSC-000042 dispatched — ETA ${formatDateTime(addHours(now(), 0.45))}`, `${rsc42Unit?.chassisNo ?? ''} · In-house crew · Service van NCR 4521 · driver Romeo Santos +63 917 555 0101.`, '/client/rescue?open=RSC-000042', false),
       note('N-CL-10', addHours(ago(60), -1), 'Rescue RSC-000020 completed', `Brake drum and lining replaced on site · charge ${formatPhp(18048.8)} · acknowledged by Juan Dela Cruz.`, '/client/rescue?open=RSC-000020', true),
       note('N-CL-8', addHours(now(), -0.9), 'Rescue RSC-000041 received', `${rsc41} · urgent · the dispatcher will call your scene contact to confirm the crew and ETA.`, '/client/rescue?open=RSC-000041', false),
-      note('N-CL-7', addHours(now(), -3), 'EWA EU-000781 created', 'MNL · Juan Dela Cruz · NAB 5678 · valid for 24 hours.', '/client/ewa?open=EU-000781', false),
+      note('N-CL-7', addHours(now(), -3), 'EWA EWA00000000781 created', 'MNL · Juan Dela Cruz · NAB 5678 · valid for 24 hours.', '/client/ewa?open=EWA00000000781', false),
       // Client Portal Document 2 D-02: the low-balance system notification is sent below ₱10,000 only — ABC (₱11,951.20) gets a plain balance notice.
       // Designer fix list P22: each notice matches its record — the e-wallet notice is the 15-Nov correction (EWT-11, credit memo) with that day's
       // balance, and the payment reminder states the balance still due after credit memo CM-000010 (not the invoice total).
-      note('N-CL-6', ago(11), `E-wallet correction: ${formatPhp(2800)} returned`, `Debit memo DM-000039 (Park & Fix) was corrected and ${formatPhp(2800)} returned to your e-wallet as a credit memo — balance ${formatPhp(11951.2)}.`, '/client/ewallet', true),
+      note('N-CL-6', ago(11), `E-wallet correction: ${formatPhp(2800)} returned`, `Debit memo DM-000039 (Park & Fix) was corrected and ${formatPhp(2800)} returned to your e-wallet by Credit Memo CM-000012 — balance ${formatPhp(11951.2)}.`, '/client/ewallet', true),
       note('N-CL-5', ago(1), 'Payment reminder: DWLCI-261101', `${formatPhp(due1101 ? Math.round((due1101.total - (due1101.amountPaid ?? 0) - (due1101.credited ?? 0)) * 100) / 100 : 0)} still due by ${formatDate(due1101?.dueDate)} (invoice ${formatPhp(due1101?.total)}, less credit memo CM-000010).`, '/client/invoices?open=DWLCI-261101', false),
       // Designer fix list P22: notices for a top-up, an EWA extension request and the opening e-wallet deposit.
-      note('N-CL-14', addHours(now(), -14), 'Extension requested for EU-000770', 'Manager approved; waiting for IT revalidation. The new valid-until time is set once it is revalidated.', '/client/ewa?open=EU-000770', false),
+      note('N-CL-14', addHours(now(), -14), 'Extension requested for EWA00000000770', 'Manager approved; waiting for IT revalidation. The new valid-until time is set once it is revalidated.', '/client/ewa?open=EWA00000000770', false),
       note('N-CL-15', ago(19), `Top-up TU-000002 not posted — ${formatPhp(5000)}`, 'Treasury found no matching credit for the reference and amount. Check the reference on your bank confirmation and resubmit.', '/client/ewallet', true),
       note('N-CL-16', ago(200), `E-wallet funded — ${formatPhp(30000)} posted`, 'Opening deposit posted after Treasury confirmed the funds. The Acknowledgement Receipt is on the E-wallet page.', '/client/ewallet', true),
       note('N-CL-4', ago(k0 + 7), 'Invoice DWLCI-261102 sent', 'Weekly lease billing — copy sent to billing@example.ph.', '/client/invoices?open=DWLCI-261102', true),
       note('N-CL-3', ago(12), 'Debit memo DM-000039 posted', `Park & Fix ABC-CH-2210 — ${formatPhp(2800)}.`, '/client#charges', true),
       ...back.map((g, k) => note(`N-CL-R${k}`, g.actualEventAt, `Unit ${g.chassisNo} returned`, `Gate In ${g.gatePassNo} at ${branches.find((b) => b.code === g.branchCode)?.name ?? g.branchCode}${g.crossBranchCode ? ` (cross-branch, code ${g.crossBranchCode})` : ''}.`, '/client#returns', true)),
       note('N-CL-1', ago(60), `E-wallet deduction ${formatPhp(18048.8)}`, 'Rescue RSC-000020 (debit memo DM-000021) — balance ' + formatPhp(11951.2) + '.', '/client/ewallet', true),
+      // Designer Fix List Part F (02-Dec-2026): Metro Container's e-wallet notices — funded, the rescue debit that took it below its ₱10,000
+      // minimum (EWT-4, DM-000040) and the low-balance notice D-02 sends when the balance crosses under the minimum.
+      note('N-MC-1', ago(150), `E-wallet funded — ${formatPhp(17000)} posted`, 'Opening deposit posted after Treasury confirmed the funds. The Acknowledgement Receipt is on the E-wallet page.', '/client/ewallet', true, 'ops@metrocontainer.ph'),
+      note('N-MC-2', addHours(ago(6), -0.25), 'Rescue RSC-000038 completed', `Brake lock, C5 Road, Taguig · charge ${formatPhp(7601.44)} (debit memo DM-000040).`, '/client/rescue?open=RSC-000038', true, 'ops@metrocontainer.ph'),
+      note('N-MC-3', ago(6), `E-wallet deduction ${formatPhp(7601.44)}`, `Rescue RSC-000038 (debit memo DM-000040) — balance ${formatPhp(9398.56)}.`, '/client/ewallet', false, 'ops@metrocontainer.ph'),
+      note('N-MC-4', ago(6), 'E-wallet balance below ₱10,000 — please top up', 'Balance ₱9,398.56. EWA creation is not restricted. An email was also sent to ops@metrocontainer.ph, billing@example.ph.', '/client/ewallet', false, 'ops@metrocontainer.ph'),
       note('N-PM-1', ago(15), 'Account on hold', 'DWLCI-261050 is 31 days past due. New EWAs and rescue requests are blocked until the balance is settled.', '/client/invoices', false, 'client@pacificmovers.ph'),
     ];
   })();
@@ -720,13 +726,13 @@ function buildSeedAt(): Db {
     cashBonds: [
       { id: 'CB-1', clientCode: 'C-00123', contractNo: 'LTL-2026-0045', amount: 20000, dateReceived: manilaDay(ago(205)), receiptRef: 'OR-MNL-00000301', status: 'Held', withdrawals: [] },
       // Timeline 2 review: what happened to the bonds of ABC's ended contracts (they showed "—" with no explanation).
-      { id: 'CB-6', clientCode: 'C-00123', contractNo: 'QLP-2025-0019', amount: 15000, dateReceived: manilaDay(ago(422)), receiptRef: 'OR-MNL-00000196', status: 'Refunded', paymentMethod: 'Bank transfer', receivedBy: 'TREAS',
-        withdrawals: [{ id: 'CBW-000001', amount: 15000, reason: 'Contract expired; all units returned and nothing owed', refundable: 15000, workflowId: 'WF-CBW-6', status: 'Refunded', requestedAt: ago(238),
+      { id: 'CB-6', clientCode: 'C-00123', contractNo: 'QLP-2025-0019', amount: 10000, dateReceived: manilaDay(ago(422)), receiptRef: 'OR-MNL-00000196', status: 'Refunded', paymentMethod: 'Bank transfer', receivedBy: 'TREAS',
+        withdrawals: [{ id: 'CBW-000001', amount: 10000, reason: 'Contract expired; all units returned and nothing owed', refundable: 10000, workflowId: 'WF-CBW-6', status: 'Refunded', requestedAt: ago(238),
           refund: { method: 'Bank transfer', date: manilaDay(ago(226)), reference: 'RF-2026-0041', by: 'ACCTG' } }],
-        outcome: { kind: 'Refunded', at: ago(226), amount: 15000, reference: 'RF-2026-0041', note: 'Refunded by bank transfer after the contract expired.' } },
-      { id: 'CB-7', clientCode: 'C-00123', contractNo: 'SPL-2025-0007', amount: 10000, dateReceived: manilaDay(ago(562)), receiptRef: 'OR-MNL-00000142', status: 'Applied', paymentMethod: 'Check', receivedBy: 'TREAS', withdrawals: [],
-        outcome: { kind: 'Applied', at: ago(199), amount: 10000, reference: 'DWLCI-260987', note: 'Applied to the final Spot Lease bill DWLCI-260987 at termination.' } },
-      { id: 'CB-5', clientCode: 'C-00262', contractNo: 'QLP-2026-0003', amount: 20000, dateReceived: manilaDay(ago(205)), receiptRef: 'OR-MNL-00000300', status: 'Held', withdrawals: [], paymentMethod: 'Bank transfer', receivedBy: 'TREAS' },
+        outcome: { kind: 'Refunded', at: ago(226), amount: 10000, reference: 'RF-2026-0041', note: 'Refunded by bank transfer after the contract expired.' } },
+      { id: 'CB-7', clientCode: 'C-00123', contractNo: 'SPL-2025-0007', amount: 20000, dateReceived: manilaDay(ago(562)), receiptRef: 'OR-MNL-00000142', status: 'Applied', paymentMethod: 'Check', receivedBy: 'TREAS', withdrawals: [],
+        outcome: { kind: 'Applied', at: ago(199), amount: 20000, reference: 'DWLCI-260987', note: 'Applied to the final Spot Lease bill DWLCI-260987 at termination.' } },
+      { id: 'CB-5', clientCode: 'C-00262', contractNo: 'QLP-2026-0003', amount: 10000, dateReceived: manilaDay(ago(205)), receiptRef: 'OR-MNL-00000300', status: 'Held', withdrawals: [], paymentMethod: 'Bank transfer', receivedBy: 'TREAS' },
       { id: 'CB-2', clientCode: 'C-00188', contractNo: 'SPL-2026-0012', amount: 20000, dateReceived: manilaDay(ago(190)), receiptRef: 'OR-MNL-00000318', status: 'Held', withdrawals: [] },
       { id: 'CB-3', clientCode: 'C-00201', contractNo: 'LTL-2026-0051', amount: 20000, dateReceived: manilaDay(ago(180)), receiptRef: 'OR-CEB-00000044', status: 'Withdrawal Pending',
         withdrawals: [{ id: 'CBW-000002', amount: 18880, reason: 'Client consolidating fleet; requests early release of the bond', refundable: 18880, workflowId: 'WF-CBW-1', status: 'Pending', requestedAt: ago(2), earlyException: true }] },
@@ -751,7 +757,7 @@ function buildSeedAt(): Db {
       { assetId: 'AST-ST-007', category: 'Stockroom Tool', description: 'Socket wrench set', branchCode: 'MNL', location: 'Manila stockroom — Shelf C2', status: 'In-Use', assignedTo: 'WH.MNL', qty: 4, uom: 'set', make: 'Stanley', model: 'STMT74181', condition: 'Good', qrCode: 'QR-AST-ST-007', acquisitionDate: manilaDay(ago(400)) },
     ],
     ewas: [
-      { euNo: 'EU-000781', clientCode: 'C-00123', contractNo: 'LTL-2026-0045', branchCode: 'MNL', driverName: 'Juan Dela Cruz', driverLicenseNo: 'N01-23-456789', truckPlateNo: 'NAB 5678', trucker: 'XYZ Trucking',
+      { euNo: 'EWA00000000781', clientCode: 'C-00123', contractNo: 'LTL-2026-0045', branchCode: 'MNL', driverName: 'Juan Dela Cruz', driverLicenseNo: 'N01-23-456789', truckPlateNo: 'NAB 5678', trucker: 'XYZ Trucking',
         units: [{ equipmentType: 'EQ1', qty: 1, usedChassis: [] }], createdAt: addHours(now(), -3), validUntil: addHours(now(), 21), createdVia: 'Portal', status: 'Active', extensionCount: 0, createdBy: 'client@abclogistics.ph',
         // Portal New EWA review (GAT-002 / N08): the full-detail email log shown on the EWA.
         expectedPickupAt: addHours(now(), 2), remarks: 'Driver arrives after lunch; please stage the unit near Gate 2.',
@@ -763,18 +769,18 @@ function buildSeedAt(): Db {
           ['Delbros', 'Joy Bautista — Accounting', 'acctg@demo.delbros.local'], ['Delbros', 'Paolo Reyes — Operations Manager', 'opsmgr@demo.delbros.local'],
           ['Delbros', 'Configured mailbox', 'ops-mailbox@demo.delbros.local']] as const)
           .map(([audience, recipient, to]) => ({ at: addHours(now(), -3), channel: 'Email' as const, audience, recipient, to, status: 'Sent' as const })) },
-      // Timeline 2 review: EU-000770 expired before the driver arrived; the client asked for an extension, the manager approved it, and it now waits for
+      // Timeline 2 review: EWA00000000770 expired before the driver arrived; the client asked for an extension, the manager approved it, and it now waits for
       // IT revalidation — a live "Extension requested" record (GAT-003, BR-06). Its unit still counts against the contract while the extension is pending.
-      { euNo: 'EU-000770', clientCode: 'C-00123', contractNo: 'LTL-2026-0045', branchCode: 'MNL', driverName: 'Mario Reyes', driverLicenseNo: 'N02-15-334455', truckPlateNo: 'NAB 5679', trucker: 'XYZ Trucking',
+      { euNo: 'EWA00000000770', clientCode: 'C-00123', contractNo: 'LTL-2026-0045', branchCode: 'MNL', driverName: 'Mario Reyes', driverLicenseNo: 'N02-15-334455', truckPlateNo: 'NAB 5679', trucker: 'XYZ Trucking',
         units: [{ equipmentType: 'EQ2', qty: 1, usedChassis: [] }], createdAt: addHours(now(), -40), validUntil: addHours(now(), -16), createdVia: 'Portal', status: 'Extension Pending', extensionCount: 0, createdBy: 'client@abclogistics.ph',
         extensions: [{ requestedAt: addHours(now(), -14), requestedBy: 'client@abclogistics.ph', reason: 'Driver held at the port by a customs inspection; arriving tomorrow morning', workflowId: 'WF-EWX-3', status: 'Pending', validUntilBefore: addHours(now(), -16) }] },
-      // Review 1.1 / Timeline 2: EU-000765 is a Cavite EWA — created by the client, cancelled two hours later by the Cavite branch (BG.CAV) at the client's call.
-      { euNo: 'EU-000765', clientCode: 'C-00123', contractNo: 'LTL-2026-0045', branchCode: 'CAV', driverName: 'Ramil Santos', driverLicenseNo: 'N04-18-998877', truckPlateNo: 'NAB 5612', trucker: 'XYZ Trucking',
+      // Review 1.1 / Timeline 2: EWA00000000765 is a Cavite EWA — created by the client, cancelled two hours later by the Cavite branch (BG.CAV) at the client's call.
+      { euNo: 'EWA00000000765', clientCode: 'C-00123', contractNo: 'LTL-2026-0045', branchCode: 'CAV', driverName: 'Ramil Santos', driverLicenseNo: 'N04-18-998877', truckPlateNo: 'NAB 5612', trucker: 'XYZ Trucking',
         units: [{ equipmentType: 'EQ1', qty: 1, usedChassis: [] }], createdAt: addHours(now(), -60), validUntil: addHours(now(), -36), createdVia: 'Portal', status: 'Cancelled', extensionCount: 0, createdBy: 'client@abclogistics.ph',
         cancelledAt: addHours(now(), -58), cancelledBy: 'BG.CAV', cancelReason: 'Client cancelled the pickup — trucker unavailable' },
-      { euNo: 'EU-000779', clientCode: 'C-00230', contractNo: 'LTL-2026-0060', branchCode: 'MNL', driverName: 'Pedro Penduko', driverLicenseNo: 'N02-11-000111', truckPlateNo: 'NCR 1122', trucker: 'Metro Haul',
+      { euNo: 'EWA00000000779', clientCode: 'C-00230', contractNo: 'LTL-2026-0060', branchCode: 'MNL', driverName: 'Pedro Penduko', driverLicenseNo: 'N02-11-000111', truckPlateNo: 'NCR 1122', trucker: 'Metro Haul',
         units: [{ equipmentType: 'EQ2', qty: 2, usedChassis: [] }], createdAt: addHours(now(), -30), validUntil: addHours(now(), -6), createdVia: 'Internal', status: 'Expired', extensionCount: 0, createdBy: 'AE.JREYES' },
-      { euNo: 'EU-000776', clientCode: 'C-00201', contractNo: 'LTL-2026-0051', branchCode: 'CEB', driverName: 'Ramon Cruz', driverLicenseNo: 'G03-19-224466', truckPlateNo: 'GAB 3301', trucker: 'Visayas Trucking',
+      { euNo: 'EWA00000000776', clientCode: 'C-00201', contractNo: 'LTL-2026-0051', branchCode: 'CEB', driverName: 'Ramon Cruz', driverLicenseNo: 'G03-19-224466', truckPlateNo: 'GAB 3301', trucker: 'Visayas Trucking',
         units: [{ equipmentType: 'EQ3', qty: 1, usedChassis: [] }], createdAt: addHours(now(), -32), validUntil: addHours(now(), -8), createdVia: 'Internal', status: 'Extension Pending', extensionCount: 0, createdBy: 'AE.JREYES' },
       ...histEwas,
     ],
@@ -884,7 +890,9 @@ function buildSeedAt(): Db {
         lowBalanceReminders: [] },
       { clientCode: 'C-00188', balance: -2500, minimumBalance: 10000, createdAt: ago(190) },
       { clientCode: 'C-00201', balance: 45000, minimumBalance: 10000, createdAt: ago(170) },
-      { clientCode: 'C-00230', balance: 9398.56, minimumBalance: 10000, createdAt: ago(150) },
+      { clientCode: 'C-00230', balance: 9398.56, minimumBalance: 10000, createdAt: ago(150),
+        // D-02: fell below ₱10,000 on the RSC-000038 debit (EWT-4) — the low-balance email went to the portal user and the billing address.
+        lowBalanceReminders: [{ at: ago(6), balance: 9398.56, trigger: 10000, to: ['ops@metrocontainer.ph', 'billing@example.ph'], channel: 'Email', status: 'Sent' }] },
       { clientCode: 'C-00262', balance: 2350, minimumBalance: 10000, createdAt: ago(200) },
     ],
     ewalletTxns: [
@@ -892,7 +900,7 @@ function buildSeedAt(): Db {
       { id: 'EWT-2', clientCode: 'C-00123', at: ago(60), type: 'Deduction', amount: -18048.8, balanceAfter: 11951.2, referenceType: 'Rescue', referenceId: 'RSC-000020', category: 'Rescue', by: 'system' },
       // Portal E-wallet review: DM-000039 was first deducted, then reversed at the client's request — it will be billed on an invoice instead.
       { id: 'EWT-10', clientCode: 'C-00123', at: ago(11.5), type: 'Deduction', amount: -2800, balanceAfter: 9151.2, referenceType: 'Debit Memo', referenceId: 'DM-000039', category: 'Debit Memo', by: 'ACCTG', reversedById: 'EWT-11' },
-      { id: 'EWT-11', clientCode: 'C-00123', at: ago(11), type: 'Reversal', amount: 2800, balanceAfter: 11951.2, referenceType: 'Reversal', referenceId: 'EWT-10', reversesId: 'EWT-10', category: 'Reversal', reason: 'Client asked to settle DM-000039 on its next invoice instead — deduction reversed', by: 'ACCTG' },
+      { id: 'EWT-11', clientCode: 'C-00123', at: ago(11), type: 'Reversal', amount: 2800, balanceAfter: 11951.2, referenceType: 'Reversal', referenceId: 'EWT-10', reversesId: 'EWT-10', category: 'Reversal', creditMemoNo: 'CM-000012', reason: 'Client asked to settle DM-000039 on its next invoice instead — amount returned to the e-wallet', by: 'ACCTG' },
       { id: 'EWT-12', clientCode: 'C-00262', at: ago(200), type: 'Replenishment', amount: 10000, balanceAfter: 10000, referenceType: 'Top-up', referenceId: 'OR-MNL-00000303', receiptNo: 'OR-MNL-00000303', category: 'Top-up', reason: 'Initial funding (Treasury confirmed)', by: 'ACCTG' },
       { id: 'EWT-13', clientCode: 'C-00262', at: ago(90), type: 'Deduction', amount: -7650, balanceAfter: 2350, referenceType: 'Repair', referenceId: 'JO-NVL-000077', category: 'Repair', reason: 'Chargeable tire replacement', by: 'system' },
       { id: 'EWT-3', clientCode: 'C-00230', at: ago(150), type: 'Replenishment', amount: 17000, balanceAfter: 17000, referenceType: 'Top-up', referenceId: 'OR-MNL-00000319', receiptNo: 'OR-MNL-00000319', treasuryRef: 'TRS-2026-0140', category: 'Top-up', by: 'ACCTG' },
@@ -901,14 +909,14 @@ function buildSeedAt(): Db {
       { id: 'EWT-6', clientCode: 'C-00188', at: ago(40), type: 'Deduction', amount: -12500, balanceAfter: -2500, referenceType: 'Rescue', referenceId: 'RSC-000029', category: 'Rescue', by: 'system' },
       { id: 'EWT-7', clientCode: 'C-00201', at: ago(170), type: 'Replenishment', amount: 45000, balanceAfter: 45000, referenceType: 'Top-up', referenceId: 'OR-CEB-00000040', receiptNo: 'OR-CEB-00000040', treasuryRef: 'TRS-2026-0151', category: 'Top-up', by: 'ACCTG' },
       { id: 'EWT-8', clientCode: 'C-00201', at: ago(30), type: 'Deduction', amount: -5200, balanceAfter: 39800, referenceType: 'Repair', referenceId: 'JO-MNL-000470', category: 'Repair', by: 'system', reversedById: 'EWT-9' },
-      { id: 'EWT-9', clientCode: 'C-00201', at: ago(29), type: 'Reversal', amount: 5200, balanceAfter: 45000, referenceType: 'Reversal', referenceId: 'EWT-8', reversesId: 'EWT-8', category: 'Reversal', reason: 'Posted against a non-chargeable JO (JO-MNL-000470) - reversed', by: 'ACCTG' },
+      { id: 'EWT-9', clientCode: 'C-00201', at: ago(29), type: 'Reversal', amount: 5200, balanceAfter: 45000, referenceType: 'Reversal', referenceId: 'EWT-8', reversesId: 'EWT-8', category: 'Reversal', creditMemoNo: 'CM-000011', reason: 'Posted against a non-chargeable JO (JO-MNL-000470) - reversed', by: 'ACCTG' },
     ],
     topups: [
       // Timeline 3 review: these are SYNTHETIC demo fixtures — their date-bearing references (TRX-YYYYMMDD-nnnn) are built from the fixture's own
       // transfer date so date, reference, proof file and timeline agree. A real bank reference is stored exactly as entered (never rewritten).
       { id: 'TU-000003', clientCode: 'C-00230', amount: 20000, proofFileName: 'bank-transfer.pdf', status: 'Submitted', submittedAt: ago(0.2), paymentRef: demoTrx(manilaDay(ago(0.3)), '0193'), method: 'Bank transfer (InstaPay)', sendingBank: 'Client bank', transferDate: manilaDay(ago(0.3)) },
-      // Portal top-up review: a rejected request with its reason — the client can resubmit it with the corrected details. Transferred and sent the same day.
-      { id: 'TU-000002', clientCode: 'C-00123', amount: 5000, proofFileName: `transfer-${manilaDay(ago(20))}.png`, status: 'Rejected', submittedAt: ago(20), paymentRef: demoTrx(manilaDay(ago(20)), '0042'), method: 'Bank transfer (PESONet)', sendingBank: 'Client bank', transferDate: manilaDay(ago(20)),
+      // Portal top-up review: a rejected request with its reason — the client can resubmit it with the corrected details. Designer Fix List N04: the client transferred first (day 21) and sent the request the next day.
+      { id: 'TU-000002', clientCode: 'C-00123', amount: 5000, proofFileName: `transfer-${manilaDay(ago(21))}.png`, status: 'Rejected', submittedAt: ago(20), paymentRef: demoTrx(manilaDay(ago(21)), '0042'), method: 'Bank transfer (PESONet)', sendingBank: 'Client bank', transferDate: manilaDay(ago(21)),
         rejectedBy: 'TREAS', rejectedAt: ago(19), rejectReason: 'No matching credit in the Delbros account for this reference and amount. Check the reference on your bank confirmation and resubmit.' },
     ],
     registrations,
@@ -925,11 +933,11 @@ function buildSeedAt(): Db {
     notifications: [...clientNotifications, ...adminNotifications],
     audit: [
       // Timeline 2 review: the Audit log matches the EWA records — created first, cancelled two hours later by the Cavite branch user.
-      { id: 'A-EWA-765C', at: addHours(now(), -60), actor: 'client@abclogistics.ph', actorRole: 'CLIENT', action: 'ewa.created', entityType: 'ewa', entityId: 'EU-000765', branchCode: 'CAV', after: { status: 'Active', validUntil: addHours(now(), -36) }, source: 'Portal' },
-      { id: 'A-EWA-765', at: addHours(now(), -58), actor: 'BG.CAV', actorRole: 'BRANCH_GENERALIST', action: 'ewa.cancelled', entityType: 'ewa', entityId: 'EU-000765', branchCode: 'CAV', before: { status: 'Active' }, after: { status: 'Cancelled' }, reason: 'Client cancelled the pickup — trucker unavailable', source: 'Web (internal) · Android tablet (gate)' },
-      { id: 'A-EWA-770', at: addHours(now(), -16), actor: 'system', action: 'ewa.expired', entityType: 'ewa', entityId: 'EU-000770', branchCode: 'MNL', before: { status: 'Active' }, after: { status: 'Expired', lapsedUnits: 1 }, reason: 'Validity ended (BR-06)', source: 'System' },
-      { id: 'A-EWA-770X', at: addHours(now(), -14), actor: 'client@abclogistics.ph', actorRole: 'CLIENT', action: 'ewa.extension_requested', entityType: 'ewa', entityId: 'EU-000770', branchCode: 'MNL', after: { status: 'Extension Pending', workflowId: 'WF-EWX-3' }, reason: 'Driver held at the port by a customs inspection; arriving tomorrow morning', source: 'Portal' },
-      { id: 'A-EWA-770M', at: addHours(now(), -12), actor: 'DYM.MNL', actorRole: 'DYM', action: 'workflow.approved', entityType: 'ewa', entityId: 'EU-000770', branchCode: 'MNL', after: { workflow: 'WF-EWX-3', step: 'Manager approval', next: 'IT / authorised revalidation' }, reason: 'Customs hold confirmed with the port', source: 'Web (internal)' },
+      { id: 'A-EWA-765C', at: addHours(now(), -60), actor: 'client@abclogistics.ph', actorRole: 'CLIENT', action: 'ewa.created', entityType: 'ewa', entityId: 'EWA00000000765', branchCode: 'CAV', after: { status: 'Active', validUntil: addHours(now(), -36) }, source: 'Portal' },
+      { id: 'A-EWA-765', at: addHours(now(), -58), actor: 'BG.CAV', actorRole: 'BRANCH_GENERALIST', action: 'ewa.cancelled', entityType: 'ewa', entityId: 'EWA00000000765', branchCode: 'CAV', before: { status: 'Active' }, after: { status: 'Cancelled' }, reason: 'Client cancelled the pickup — trucker unavailable', source: 'Web (internal) · Android tablet (gate)' },
+      { id: 'A-EWA-770', at: addHours(now(), -16), actor: 'system', action: 'ewa.expired', entityType: 'ewa', entityId: 'EWA00000000770', branchCode: 'MNL', before: { status: 'Active' }, after: { status: 'Expired', lapsedUnits: 1 }, reason: 'Validity ended (BR-06)', source: 'System' },
+      { id: 'A-EWA-770X', at: addHours(now(), -14), actor: 'client@abclogistics.ph', actorRole: 'CLIENT', action: 'ewa.extension_requested', entityType: 'ewa', entityId: 'EWA00000000770', branchCode: 'MNL', after: { status: 'Extension Pending', workflowId: 'WF-EWX-3' }, reason: 'Driver held at the port by a customs inspection; arriving tomorrow morning', source: 'Portal' },
+      { id: 'A-EWA-770M', at: addHours(now(), -12), actor: 'DYM.MNL', actorRole: 'DYM', action: 'workflow.approved', entityType: 'ewa', entityId: 'EWA00000000770', branchCode: 'MNL', after: { workflow: 'WF-EWX-3', step: 'Manager approval', next: 'IT / authorised revalidation' }, reason: 'Customs hold confirmed with the port', source: 'Web (internal)' },
       // Timeline 2 review: RSC-000040 — requested first, cancelled by the client 45 minutes later while still Requested (allowed before C&C verification).
       { id: 'A-RSC-040R', at: ago(2), actor: 'client@abclogistics.ph', actorRole: 'CLIENT', action: 'rescue.requested', entityType: 'rescue', entityId: 'RSC-000040', after: { status: 'Requested', urgent: true }, source: 'Portal' },
       { id: 'A-RSC-040C', at: addHours(ago(2), 0.75), actor: 'client@abclogistics.ph', actorRole: 'CLIENT', action: 'rescue.cancel', entityType: 'rescue', entityId: 'RSC-000040', before: { status: 'Requested' }, after: { status: 'Cancelled' }, reason: 'Client driver fixed the tire on site; rescue no longer needed.', source: 'Portal' },
@@ -956,7 +964,7 @@ function buildSeedAt(): Db {
       { id: 'CRQ-000001', clientCode: 'C-00123', contractNo: 'LTL-2026-0045', kind: 'Amendment', changeArea: 'Branches covered', details: 'Add Batangas, Clark and Cagayan de Oro — our trucks now pick up from these depots.',
         status: 'Approved', submittedAt: ago(160), submittedBy: 'client@abclogistics.ph', decidedAt: ago(155), decidedBy: 'AE.JREYES', decisionNote: 'Branches added to the account (CWS access); rates unchanged.' },
     ],
-    seq: { VI: 2, CBW: 2, EU: 781, GP: 2000, EIR: 500, JO: 520, RSC: 44, TU: 3, CRQ: 1, INV: 261200, OR: 460, CM: 10, DM: 40, PR: 210, PO: 155, RR: 60, RFP: 30, PCV: 88, CT: 70, CL: 262, WF: 10, LE: 1, SOA: 318, STK: 120,EWT: 10, HL: 1 },
+    seq: { VI: 2, CBW: 2, EU: 781, GP: 2000, EIR: 500, JO: 520, RSC: 44, TU: 3, CRQ: 1, INV: 261200, OR: 460, CM: 12, DM: 40, PR: 210, PO: 155, RR: 60, RFP: 30, PCV: 88, CT: 70, CL: 262, WF: 10, LE: 1, SOA: 318, STK: 120,EWT: 10, HL: 1 },
   });
 }
 

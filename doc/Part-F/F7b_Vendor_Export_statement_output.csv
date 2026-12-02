@@ -1,0 +1,4 @@
+Type,Ref,Date,Amount,Status
+PO,PO-000154,2026-11-23,116000,Partially Received
+Invoice,TP-SI-2026-0412,2026-11-27,43500,Paid
+Invoice,TP-SI-2026-0415,2026-11-29,29000,Rejected

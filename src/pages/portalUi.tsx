@@ -105,7 +105,7 @@ export const MiniHead = ({
 );
 
 /**
- * Opens a record named in the URL (?open=EU-000781) once its list has loaded — used by notification links.
+ * Opens a record named in the URL (?open=EWA00000000781) once its list has loaded — used by notification links.
  * The parameter is removed afterwards so closing the record does not reopen it.
  */
 export function useOpenParam<T>(
