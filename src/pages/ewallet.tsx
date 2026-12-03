@@ -226,7 +226,7 @@ export function ClientEwalletPage() {
     <>
       <PageHeader
         title="E-wallet & cash bond"
-        description="Your e-wallet is used for rescue, repair and debit-memo charges — keep it above the minimum. Your cash bond is a separate security fund held against your contract. Times are Philippine time (PHT)."
+        description="Your e-wallet is used for rescue, repair and debit-memo charges — keep it above the minimum. Your cash bond is a separate security fund held against your contract. Both are consumable: an amount left in either when the contract ends is not paid back. Times are Philippine time (PHT)."
         actions={<Button icon={<Wallet className="size-4" />} onClick={() => setTopup({ open: true })}>Request top-up</Button>}
       />
       <div className="mb-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -358,8 +358,9 @@ function LowBalanceCard({ w, reminders }: { w?: { balance: number; minimumBalanc
  * computation, deductions, refund rules, withdrawal request or approval chain. Past refunds stay as history.
  * Client decisions Q01 / Q03 / C02 read with Delbros feedback §2.3: the bond is not used for charges while the contract runs (the e-wallet
  * pays rescue, repair and debit memos); if the client does not renew, it is used for what they owe under the contract — never paid back.
+ * Delbros reply 02-Dec-2026 (decision 1): the cash bond and the e-wallet are both consumable, whatever amount remains.
  */
-const BOND_RULE_TEXT = "Your cash bond stays with Delbros for the whole contract and is not used for charges — the e-wallet pays rescue, repair and debit memos. If you do not renew, the bond is used for what you owe under the contract. Its history is in the ledger below (Cash bond tab).";
+const BOND_RULE_TEXT = "Your cash bond stays with Delbros for the whole contract and is not used for charges — the e-wallet pays rescue, repair and debit memos. If you do not renew, the bond is used for what you owe under the contract; like the e-wallet, it is consumable and any amount left is not paid back. Its history is in the ledger below (Cash bond tab).";
 function BondCard({ bonds, onReceipt }: { bonds?: Bond[]; onReceipt: (d: ArDoc) => void }) {
   if (!bonds?.length) return null;
   return (

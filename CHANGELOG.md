@@ -6,6 +6,19 @@ Source of truth: `src/lib/shared/changelog.ts` — regenerate this file with `no
 
 ## 02-Dec-2026
 
+### Client portal — Delbros reply to the 8 major decisions (closes M07, M08, M09, N07, N12) `Fix`
+
+**Why:** Delbros answered the 8 decisions in "Client Portal: Decisions and Confirmations". Each answer was checked against the screens; what was still open is now built.
+
+- Decision 1 — cash bond and e-wallet are consumable: the E-wallet page, the Cash bond card, the dashboard e-wallet card and the contract say an amount left in either is not paid back.
+- Decision 2 / M09 — the e-wallet pays rescue, repair and debit memos only; it is not in any contract or invoice "Pay by" list (LTL: Check, Fund / bank transfer; QLP: Cash, Check, Bank transfer). Already so — confirmed.
+- Decision 3 — registration by the client (AE approves) or by the AE for a client who needs help (AE invitation). Already built — confirmed.
+- Decision 5 / N07 — rescue "Usually charged" now lists tires and parts (R-07) and says the service charge is included in the price, plus 12% VAT; the charge is still shown as one amount before VAT, VAT and total.
+- Decision 6 / M07 — the dashboard Unit table has no "Request return" button, no Return column and no note about it; a return asked for earlier still shows as a badge on the unit. M08 — the invoice category in Send feedback reads "Invoice or payment question" (no "dispute"); the invoice button and its tooltip match.
+- Decision 4 / M10 (staff app) — the invoice number is typed from the BIR invoice booklet; the portal still shows it read-only. Decision 7 / N12 — Vendor tab and supplier registration stay; staff Procurement can now edit vendor records. Decision 8 — the staff screens are in the first release.
+
+**Result:** Tests updated (finance.test.ts category). Screens checked in Chrome.
+
 ### Client portal — Designer Fix List (2 Dec 2026): M01–M10, N01–N12 `Fix`
 
 **Why:** Ja Assure checked every Client Portal screen and listed 10 major and 12 minor points. The points that do not wait for a Delbros answer are fixed; the rest are left as they are until Delbros answers.

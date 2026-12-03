@@ -30,11 +30,12 @@ export function rescueSlaTone(elapsedMin: number, amberHours = 2, redHours = 4):
 
 /**
  * Portal Rescue review (2026-11-11): the problem types a client can choose and which BR-11 cost lines each usually brings
- * (proposed — Operations to confirm). Travel (km × 2 × rate), the 10% service fee and 12% VAT apply to every rescue;
+ * (proposed — Operations to confirm). Travel (km × 2 × rate), the 10% service fee and 12% VAT apply to every rescue —
+ * Delbros reply 02-Dec-2026 (decision 5): the service charge is added on the marked-up price, so the client sees it inside the rescue charge, not as a line;
  * the type only tells the dispatcher what to bring — the charge is always from the actual tires and parts used.
  */
 export const RESCUE_PROBLEM_TYPES = [
-  { value: 'Flat / blown tire', pricing: 'Travel + tire (from the tire price list)', drives: 'Tires' },
+  { value: 'Flat / blown tire', pricing: 'Travel + tire (from the tire price list) + any parts used', drives: 'Tires' } /* Designer Fix List N07: R-07 also has parts */,
   { value: 'Brake problem', pricing: 'Travel + brake parts (drum, lining)', drives: 'Parts' },
   { value: 'Mechanical breakdown', pricing: 'Travel + parts used on site', drives: 'Parts' },
   { value: 'Electrical / lights', pricing: 'Travel + electrical parts (lamps, wiring)', drives: 'Parts' },

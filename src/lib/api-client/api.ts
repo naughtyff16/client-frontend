@@ -4122,7 +4122,7 @@ export const api = {
     },
     async disputeInvoice(_f: { invoiceNo: string; reason: string; details: string; amountDisputed?: number; attachment?: string }) {
       const u = me(); if (u.realm !== 'CLIENT_PORTAL') throw new ApiError('FORBIDDEN', 'Client access only.', 403);
-      throw new ApiError('NOT_AVAILABLE', 'Invoice questions and disputes are sent through Send feedback, with the invoice number as the reference.', 410);
+      throw new ApiError('NOT_AVAILABLE', 'Invoice and payment questions are sent through Send feedback (category "Invoice or payment question"), with the invoice number as the reference.', 410);
     },
     /**
      * Portal Contracts review: every contract of the client (Active, Expired, Terminated, Renewed) with what the client needs on one view —

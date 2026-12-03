@@ -1485,7 +1485,7 @@ export function ClientRescuePage() {
                   </Button>
                   <details className="max-w-md text-right text-sm text-muted">
                     <summary className="cursor-pointer">
-                      Charges: travel, tires and parts used, plus 12% VAT
+                      Charges: travel, tires and parts used (service charge included), plus 12% VAT
                     </summary>
                     <ul className="mt-1 space-y-0.5 text-left">
                       {RESCUE_PROBLEM_TYPES.map((t) => (
@@ -1493,7 +1493,7 @@ export function ClientRescuePage() {
                           <span className="text-ink-2">{t.value}:</span> {t.pricing}
                         </li>
                       ))}
-                      <li className="pt-1">Travel is charged for the trip to the unit and back. The charge always uses the tires and parts actually used.</li>
+                      <li className="pt-1">Travel is charged for the trip to the unit and back. The charge always uses the tires and parts actually used, at Delbros prices that already include the service charge.</li>
                     </ul>
                   </details>
                 </div>
@@ -1697,7 +1697,8 @@ export function ClientRescuePage() {
                     ? `${view.problemType}${view.problemDetail ? ` — ${view.problemDetail}` : ""}`
                     : "Not recorded (request made before the problem type was required)",
                 ],
-                ["Usually charged", `${pricingOf(view.problemType)?.pricing ?? "Travel + tires / parts assessed on site"}, plus 12% VAT`],
+                // Designer Fix List N07 / Delbros decision 5: tires and parts, the service charge inside the price, then 12% VAT.
+                ["Usually charged", `${pricingOf(view.problemType)?.pricing ?? "Travel + tires / parts assessed on site"} (service charge included), plus 12% VAT`],
                 ["Load status", view.loadStatus ?? "—"],
                 [
                   "Requested",
@@ -2470,7 +2471,7 @@ export function ClientInvoicesPage() {
               Print / PDF
             </Button>
             {inv && !cancelled(inv) && (
-              <Button onClick={() => setFeedbackOn(inv)} title="Payment made, a question or a dispute — goes to your Account Executive with this invoice number">
+              <Button onClick={() => setFeedbackOn(inv)} title="Payment made or a question — goes to your Account Executive with this invoice number">
                 Send feedback about this invoice
               </Button>
             )}
@@ -2636,7 +2637,7 @@ export function ClientInvoicesPage() {
       <FeedbackModal
         open={!!feedbackOn}
         onClose={() => setFeedbackOn(null)}
-        preset={feedbackOn ? { category: "Invoice question / dispute / payment", subject: `Invoice ${feedbackOn.invoiceNo}`, reference: feedbackOn.invoiceNo } : undefined}
+        preset={feedbackOn ? { category: "Invoice or payment question", subject: `Invoice ${feedbackOn.invoiceNo}`, reference: feedbackOn.invoiceNo } : undefined}
       />
       {soa.data && (
         <Card padded={false} className="mt-5 overflow-hidden">
@@ -2779,11 +2780,12 @@ export function ClientInvoicesPage() {
 
 // ── Feedback & requests (review 1.1, DBL-CLT-017) ───────────────────────────
 // Client Portal Document 1 §4: "Complaint" is not offered (the API also refuses it).
-// Client Portal Document 2 D-05: return requests, payment notices and invoice disputes are sent here instead of separate forms.
+// Client Portal Document 2 D-05 (confirmed by Delbros 02-Dec-2026): return requests and payment questions are sent here — there are no separate forms.
 export const FEEDBACK_CATEGORIES = [
   "Feedback / suggestion",
   "Billing question",
-  "Invoice question / dispute / payment",
+  // Designer Fix List M08 / Delbros decision 6: disputes are removed from the portal, so the category does not say "dispute".
+  "Invoice or payment question",
   "Unit return request",
   "Contract renewal request",
   "Contract amendment request",

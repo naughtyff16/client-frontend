@@ -2,11 +2,11 @@
 // Portal dashboard review (2026-11-11) — the items marked "Not met":
 //  • hold / accreditation state with blocked quick actions (BR-01)      • overdue amount and the six aging buckets
 //  • four e-wallet states (healthy / near minimum / below minimum / negative)
-//  • contract, daily rate, hire days and accrued charge per on-hire unit, and a "Request return" action (proposed, Q-PTL-03)
+//  • contract, daily rate, hire days and accrued charge per on-hire unit (Designer Fix List M07: no "Request return" — Delbros confirmed removal 02-Dec-2026)
 //  • return branch, Gate In date and time, condition, final charges, hire duration and the BR-16 code on returns
 //  • trucker, equipment type and cancellation reason in the EWA history  • repair and debit-memo charges with where they are settled
 //  • service rating form
-// Client Portal Document 2 D-05: no separate return-request or proof-of-payment forms — "Request return" opens Send feedback; R-11: consumable bond.
+// Client Portal Document 2 D-05: no return-request or proof-of-payment forms — clients use Send feedback; R-11: consumable bond.
 // Client Portal Document 1: OR / CR copies of every assigned chassis (§1.8); billable days from the day after Gate Out (§1.10);
 // no e-wallet thresholds or cash-bond computation / withdrawal (§2.2, §2.3).
 import { useState, type ReactNode } from "react";
@@ -62,14 +62,11 @@ import { FeedbackModal } from "./client";
 import { UnitDocsButton, UnitDocsDialog } from "./unitDocs";
 
 type Dash = Awaited<ReturnType<typeof api.portal.dashboard>>;
-type OnHireRow = Dash["onHire"][number];
 const linkCls = "font-medium text-brand-600 hover:underline";
 
 export function ClientDashboard() {
   const d = useData(["portal-dash"], () => api.portal.dashboard());
   const ref = useData(["ref"], () => api.ref.all());
-  // Client Portal Document 2 D-05: a return request is sent as client feedback (prefilled with the unit), not a separate form.
-  const [returning, setReturning] = useState<OnHireRow | null>(null);
   const [docsOf, setDocsOf] = useState<string | null>(null);
   // Loading placeholder keeps the shape of the two top cards, so the page does not jump when the data arrives.
   if (!d.data)
@@ -243,7 +240,7 @@ export function ClientDashboard() {
       <QuickActions x={x} />
       {/* Cards in a row stretch to the same height so no grey gap opens beside the longer list. */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <OnHireCard x={x} eqName={eqName} onReturn={setReturning} onDocs={setDocsOf} />
+        <OnHireCard x={x} eqName={eqName} onDocs={setDocsOf} />
         <AgingCard x={x} dueIn={dueIn} />
         <WalletCard x={x} />
         <ChargesCard x={x} />
@@ -253,11 +250,6 @@ export function ClientDashboard() {
         <FeedbackCard />
       </div>
       <UnitDocsDialog chassisNo={docsOf} client={x.client.clientName} onClose={() => setDocsOf(null)} />
-      <FeedbackModal
-        open={!!returning}
-        onClose={() => setReturning(null)}
-        preset={returning ? { category: "Unit return request", subject: `Return request — ${returning.chassisNo} (${eqName(returning.chassisType)})`, reference: returning.chassisNo } : undefined}
-      />
     </>
   );
 }
@@ -359,9 +351,10 @@ function AgingCard({ x, dueIn }: { x: Dash; dueIn?: number }) {
   );
 }
 
-// ── On-hire equipment: contract, daily rate, hire days, accrued charge, request return ──
-function OnHireCard({ x, eqName, onReturn, onDocs }: { x: Dash; eqName: (c?: string) => string; onReturn: (u: OnHireRow) => void; onDocs: (chassisNo: string) => void }) {
-  const cols = "lg:grid-cols-[minmax(0,1.5fr)_8rem_6.5rem_7.5rem_4rem_7.5rem_7rem_10rem]";
+// ── On-hire equipment: contract, daily rate, hire days, accrued charge ──
+function OnHireCard({ x, eqName, onDocs }: { x: Dash; eqName: (c?: string) => string; onDocs: (chassisNo: string) => void }) {
+  // Designer Fix List M07: Delbros confirmed return requests are removed (clients use Send feedback), so there is no Return column.
+  const cols = "lg:grid-cols-[minmax(0,1.5fr)_8rem_6.5rem_7.5rem_4rem_7.5rem_7rem]";
   const types = new Set(x.onHire.map((u) => u.chassisType));
   return (
     <Card className="lg:col-span-2">
@@ -377,18 +370,23 @@ function OnHireCard({ x, eqName, onReturn, onDocs }: { x: Dash; eqName: (c?: str
             <span className="text-right">Days</span>
             <span className="text-right">Accrued</span>
             <span>OR / CR</span>
-            <span className="text-right">Return</span>
           </MiniHead>
           <ul className="divide-y divide-line">
             {x.onHire.map((u) => (
               <li key={u.chassisNo} className={cn("flex flex-wrap items-center gap-x-4 gap-y-1 py-3 last:pb-0 lg:grid lg:gap-3", cols)}>
                 <span className="min-w-0 basis-full lg:basis-auto">
                   <span className="font-mono font-medium">{u.chassisNo}</span> <span className="text-muted">· {eqName(u.chassisType)}</span>
-                  {/* Timeline 2 review: one rule — every open rescue (Requested to In progress) tags the unit and blocks Request return. */}
+                  {/* Timeline 2 review: every open rescue (Requested to In progress) tags the unit. */}
                   {u.rescue && (
                     <Link to={`/client/rescue?open=${u.rescue.rescueNo}`} className="ml-2 inline-flex" title={`${u.rescue.rescueNo} · ${u.rescue.detail}`}>
                       <Badge tone="warning">{u.rescue.label} · {u.rescue.rescueNo} {u.rescue.status.toLowerCase()}</Badge>
                     </Link>
+                  )}
+                  {/* A return asked for before the removal stays readable. */}
+                  {u.returnRequest && (
+                    <span className="ml-2 inline-flex" title={`${u.returnRequest.requestNo} · ${formatDate(u.returnRequest.preferredDate)} · ${u.returnRequest.returnBranchCode}`}>
+                      <Badge tone="info">Return requested · {u.returnRequest.requestNo}</Badge>
+                    </span>
                   )}
                 </span>
                 <span><span className="text-muted lg:hidden">Contract </span><Link to="/client/contracts" className="font-mono text-sm hover:underline">{u.contractNo ?? "—"}</Link></span>
@@ -397,25 +395,13 @@ function OnHireCard({ x, eqName, onReturn, onDocs }: { x: Dash; eqName: (c?: str
                 <span className="tabular lg:text-right"><span className="text-muted lg:hidden">Day </span>{u.hireDays ?? "—"}</span>
                 <span className="font-medium tabular lg:text-right"><span className="font-normal text-muted lg:hidden">Accrued </span>{formatPhp(u.accrued)}</span>
                 <span><UnitDocsButton chassisNo={u.chassisNo} available={u.orcr.available} onOpen={onDocs} /></span>
-                <span className="ml-auto lg:ml-0 lg:text-right">
-                  {u.returnRequest ? (
-                    <span className="inline-flex flex-col items-end gap-0.5">
-                      <Badge tone="info">Return requested</Badge>
-                      <span className="text-sm text-muted">{u.returnRequest.requestNo} · {formatDate(u.returnRequest.preferredDate)} · {u.returnRequest.returnBranchCode}</span>
-                    </span>
-                  ) : u.rescue ? (
-                    <span className="text-sm text-muted" title="A return can be asked for once the rescue is completed or cancelled">After the rescue</span>
-                  ) : (
-                    <Button size="sm" variant="secondary" title="Sends your request to your Account Executive as feedback" onClick={() => onReturn(u)}>Request return</Button>
-                  )}
-                </span>
               </li>
             ))}
           </ul>
           <p className="mt-4 border-t border-line pt-4 text-sm text-muted">
             Accrued = days on hire × contract daily rate, before 12% VAT. Days count from the day after the Gate Out day. The part already
             billed is in Unpaid bills; the rest goes on your next {x.client.billingCycle.toLowerCase()} invoice. A unit with an open rescue request
-            (from Requested until Completed) shows “Under rescue” and is returned after the rescue. Request return sends your request to your Account Executive as feedback. OR / CR opens the unit’s registration copies to view, print or download.
+            (from Requested until Completed) shows “Under rescue” and is returned after the rescue. OR / CR opens the unit’s registration copies to view, print or download.
           </p>
         </div>
       ) : (
@@ -470,7 +456,7 @@ function WalletCard({ x }: { x: Dash }) {
         <p className="mb-4 text-sm text-muted">No transactions.</p>
       )}
       <div className="mt-auto flex flex-wrap items-start justify-between gap-2 border-t border-line pt-4 text-sm">
-        <span className="min-w-0 flex-1 text-muted">Cash bond balance {formatPhp(x.cashBond.held)} · held for the contract, not used for charges; if you do not renew, it is used for what you owe</span>
+        <span className="min-w-0 flex-1 text-muted">Cash bond balance {formatPhp(x.cashBond.held)} · held for the contract, not used for charges; if you do not renew, it is used for what you owe. Bond and e-wallet are consumable — an amount left is not paid back</span>
         <Link to="/client/ewallet" className={linkCls}>View full ledger</Link>
       </div>
     </Card>
